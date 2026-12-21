@@ -1,5 +1,8 @@
 # Status – Cut to Order
 
+## v0.4 (2026-12-21): twelve kitchens, end block, polish
+- A different kitchen every order (12 looks), knife ends in a chopping block, toque, cabinets and back-counter props, no wall tools or fork knife. Levels rebuilt (rough human 3 stars 65/48/43/27/17/22 % by chapter, 0 stars ≤ 3 %). Checks: lint, typecheck, 20 unit, 5 e2e, build.
+
 ## v0.3 (2026-12-21): kitchens and knives
 - Faint swoosh; 12 knives with coin bonuses; six kitchens with their own look (sushi bar and grill bar new, with maki, nigiri, ramen and grill plate); chef's hat follows his head. Levels rebuilt (docs/LEVELS.txt: rough human 3 stars 65/48/37/30/17/21 %, 0 stars ≤ 4 %). Checks: lint, typecheck, 20 unit, 5 e2e, build.
 

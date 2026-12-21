@@ -1,15 +1,15 @@
 // The campaign recipe: 120 orders in six kitchens. Pure; tools/levels.ts runs it, checks every order with the
 // bot and writes src/content/levels.json.
-import { DISHES, INGREDIENTS, KITCHENS, LEVELS_PER_KITCHEN, type IngredientId } from '../../content/food.ts'
+import { CHAPTERS, DISHES, INGREDIENTS, KITCHENS, LEVELS_PER_KITCHEN, type IngredientId } from '../../content/food.ts'
 import { createRng } from './rng.ts'
 import type { Level, Placed, TicketLine } from './run.ts'
 
 /** Where a single flip from the start comes down (see run.test.ts). */
 export const FIRST_LANDING = 2.05
 
-export const LEVEL_COUNT = KITCHENS.length * LEVELS_PER_KITCHEN
+export const LEVEL_COUNT = CHAPTERS * LEVELS_PER_KITCHEN
 
-/** Difficulty knobs for order n (1-based). Each kitchen adds one idea; inside a kitchen it climbs and dips. */
+/** Difficulty knobs for order n (1-based). Each chapter of 20 adds one idea; inside a chapter it climbs and dips. */
 export function recipe(n: number) {
   const k = Math.floor((n - 1) / LEVELS_PER_KITCHEN)
   const i = (n - 1) % LEVELS_PER_KITCHEN
@@ -48,7 +48,8 @@ function shuffle<T>(list: T[], rnd: () => number): T[] {
 /** Order n with a variant seed (the build tries seeds until the bot proves the order). */
 export function generate(n: number, variant = 0): Level {
   const r = recipe(n)
-  const kitchen = KITCHENS[r.kitchen]
+  // A different kitchen every order (Petr: change the scene after each round); difficulty follows the chapter.
+  const kitchen = KITCHENS[(n - 1) % KITCHENS.length]
   const rnd = createRng(n * 7919 + variant * 104729 + 17)
   const dish = DISHES[kitchen.dishes[Math.floor(rnd() * kitchen.dishes.length)]]
   const uses = shuffle([...dish.uses], rnd).slice(0, Math.min(r.lines, dish.uses.length))

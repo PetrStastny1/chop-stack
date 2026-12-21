@@ -56,7 +56,7 @@ export const INGREDIENTS: Record<IngredientId, Ingredient> = {
   beet: I('beet', 'beet', 0.36, 0.97, '#c0306a', 'crisp'),
 }
 
-export type DishId = 'burger' | 'hotdog' | 'sandwich' | 'pizza' | 'salad' | 'soup' | 'skewer' | 'taco' | 'fruitsalad' | 'maki' | 'nigiri' | 'ramen' | 'grillplate'
+export type DishId = 'burger' | 'hotdog' | 'sandwich' | 'pizza' | 'salad' | 'soup' | 'skewer' | 'taco' | 'fruitsalad' | 'maki' | 'nigiri' | 'ramen' | 'grillplate' | 'dimsum'
 
 export interface Dish {
   id: DishId
@@ -80,18 +80,21 @@ export const DISHES: Record<DishId, Dish> = {
   maki: { id: 'maki', model: 'maki-salmon', uses: ['rice', 'fish', 'avocado', 'leek', 'egg'], foreign: ['cheese', 'bread', 'sausage', 'banana'] },
   nigiri: { id: 'nigiri', model: 'sushi-salmon', uses: ['rice', 'fish', 'egg', 'lemon', 'avocado'], foreign: ['patty', 'corn', 'strawberry', 'bread'] },
   ramen: { id: 'ramen', model: 'bowl-broth', uses: ['egg', 'leek', 'mushroom', 'steak', 'onion', 'carrot'], foreign: ['banana', 'cheese', 'apple', 'baguette'] },
+  dimsum: { id: 'dimsum', model: 'dim-sum', uses: ['steak', 'leek', 'mushroom', 'onion', 'carrot', 'egg'], foreign: ['banana', 'cheese', 'strawberry', 'bread'] },
   grillplate: { id: 'grillplate', model: 'meat-cooked', uses: ['ribs', 'steak', 'corn', 'paprika', 'onion', 'sausage'], foreign: ['strawberry', 'banana', 'fish', 'egg'] },
   fruitsalad: { id: 'fruitsalad', model: 'sundae', uses: ['apple', 'pear', 'orange', 'strawberry', 'banana', 'pineapple'], foreign: ['onion', 'broccoli', 'fish', 'leek'] },
 }
 
-export type KitchenId = 'stand' | 'pizzeria' | 'sushi' | 'grill' | 'fruitbar' | 'grand'
+export type KitchenId =
+  | 'stand' | 'pizzeria' | 'sushi' | 'grill' | 'fruitbar' | 'grand'
+  | 'diner' | 'trattoria' | 'taqueria' | 'noodles' | 'beach' | 'chalet'
 
 export interface Kitchen {
   id: KitchenId
   dishes: readonly DishId[]
 }
 
-/** Six kitchens of 20 orders each: 120 levels. Each one adds a new idea (see generate.ts). */
+/** Twelve kitchens; the campaign visits a different one every order (see generate.ts). */
 export const KITCHENS: readonly Kitchen[] = [
   { id: 'stand', dishes: ['burger', 'hotdog', 'sandwich'] },
   { id: 'pizzeria', dishes: ['pizza', 'salad', 'sandwich'] },
@@ -99,6 +102,14 @@ export const KITCHENS: readonly Kitchen[] = [
   { id: 'grill', dishes: ['grillplate', 'skewer', 'taco', 'hotdog'] },
   { id: 'fruitbar', dishes: ['fruitsalad', 'salad', 'pizza'] },
   { id: 'grand', dishes: ['burger', 'pizza', 'soup', 'maki', 'grillplate', 'taco', 'fruitsalad'] },
+  { id: 'diner', dishes: ['burger', 'hotdog', 'sandwich'] },
+  { id: 'trattoria', dishes: ['pizza', 'salad', 'soup'] },
+  { id: 'taqueria', dishes: ['taco', 'grillplate', 'salad'] },
+  { id: 'noodles', dishes: ['ramen', 'dimsum', 'skewer'] },
+  { id: 'beach', dishes: ['fruitsalad', 'skewer', 'hotdog'] },
+  { id: 'chalet', dishes: ['soup', 'sandwich', 'grillplate'] },
 ]
 
+/** The campaign: six chapters of twenty orders; each chapter adds one idea (generate.ts). */
+export const CHAPTERS = 6
 export const LEVELS_PER_KITCHEN = 20

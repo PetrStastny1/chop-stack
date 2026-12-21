@@ -3,7 +3,7 @@
   "tagline": "Flip the knife. Cut only what the ticket asks for.",
   "play": "Play",
   "continue": "Order {n}",
-  "kitchens": "Kitchens",
+  "kitchens": "Orders",
   "knives": "Knives",
   "settings": "Settings",
   "pause": "Paused",
@@ -74,7 +74,15 @@
   "knife.spatula": "Spatula",
   "knife.cake": "Cake server",
   "knife.pizza": "Pizza wheel",
-  "knife.fork": "Big fork",
   "knife.cheese": "Cheese slicer",
-  "coinBonus": "+{n} % coins"
+  "coinBonus": "+{n} % coins",
+  "knife.emerald": "Emerald cleaver",
+  "chapter": "Chapter {n}",
+  "kitchen.diner": "Diner",
+  "kitchen.trattoria": "Trattoria",
+  "kitchen.taqueria": "Taquería",
+  "kitchen.noodles": "Noodle House",
+  "kitchen.beach": "Beach Bar",
+  "kitchen.chalet": "Mountain Chalet",
+  "dish.dimsum": "Dim sum"
 }

@@ -1,5 +1,6 @@
 // Menus as HTML strings: title, kitchens map, knife shop and the sheets (pause, settings, result).
 import { DISHES, KITCHENS, LEVELS_PER_KITCHEN, type DishId } from '../content/food.ts'
+import { LEVEL_COUNT } from '../game/logic/generate.ts'
 import { KNIVES, totalStars, type Progress } from '../game/logic/progress.ts'
 import { t } from '../i18n/index.ts'
 import { icon } from './icons.ts'
@@ -7,7 +8,7 @@ import { icon } from './icons.ts'
 const coinPill = (coins: number) => `<div class="pill" data-testid="coins"><span class="coin"></span><span data-coins>${coins}</span></div>`
 
 export function titleScreen(progress: Progress): string {
-  const next = Math.min(progress.open, KITCHENS.length * LEVELS_PER_KITCHEN)
+  const next = Math.min(progress.open, LEVEL_COUNT)
   return `<main class="screen title-screen" data-testid="title">
     <div class="topbar">${coinPill(progress.coins)}<div class="spacer"></div>
       <button class="round" data-action="settings" data-testid="open-settings" aria-label="${t('settings')}">${icon('settings')}</button></div>
@@ -23,8 +24,9 @@ export function titleScreen(progress: Progress): string {
 }
 
 export function kitchensScreen(progress: Progress, thumbs: Map<string, string>): string {
-  const cards = KITCHENS.map((kitchen, k) => {
-    const first = k * LEVELS_PER_KITCHEN + 1
+  // Six chapters of twenty orders; the kitchen changes with every order, shown by the dish on each node.
+  const chapters = Array.from({ length: LEVEL_COUNT / LEVELS_PER_KITCHEN }, (_, c) => {
+    const first = c * LEVELS_PER_KITCHEN + 1
     let stars = 0
     const nodes = Array.from({ length: LEVELS_PER_KITCHEN }, (_, i) => {
       const n = first + i
@@ -32,19 +34,19 @@ export function kitchensScreen(progress: Progress, thumbs: Map<string, string>):
       stars += got
       const locked = n > progress.open
       const current = n === progress.open
-      return `<button class="node${locked ? ' locked' : ''}${current ? ' current' : ''}" data-action="open" data-n="${n}" ${locked ? 'disabled' : ''} aria-label="${t('order', { n })}">
+      const kitchen = KITCHENS[(n - 1) % KITCHENS.length]
+      return `<button class="node${locked ? ' locked' : ''}${current ? ' current' : ''}" data-action="open" data-n="${n}" data-kitchen="${kitchen.id}" ${locked ? 'disabled' : ''} aria-label="${t('order', { n })}, ${t(`kitchen.${kitchen.id}`)}">
         ${locked ? icon('lock') : `<span>${n}</span><span class="mini">${[1, 2, 3].map((s) => `<i class="${s <= got ? 'on' : ''}"></i>`).join('')}</span>`}</button>`
     }).join('')
-    const dishes = kitchen.dishes
-      .slice(0, 3)
-      .map((d: DishId) => `<img alt="" src="${thumbs.get(DISHES[d].model) ?? ''}">`)
+    const dishes = KITCHENS.slice(0, 3)
+      .map((k, i) => `<img alt="" src="${thumbs.get(DISHES[k.dishes[(c + i) % k.dishes.length]].model) ?? ''}">`)
       .join('')
-    return `<section class="kitchen" data-kitchen="${kitchen.id}"><div class="kitchen-head"><span class="dishes">${dishes}</span><b>${t(`kitchen.${kitchen.id}`)}</b><span class="count"><i></i>${stars}/${LEVELS_PER_KITCHEN * 3}</span></div><div class="grid">${nodes}</div></section>`
+    return `<section class="kitchen" data-chapter="${c + 1}"><div class="kitchen-head"><span class="dishes">${dishes}</span><b>${t('chapter', { n: c + 1 })}</b><span class="count"><i></i>${stars}/${LEVELS_PER_KITCHEN * 3}</span></div><div class="grid">${nodes}</div></section>`
   }).join('')
   return `<main class="screen list-screen" data-testid="kitchens-screen">
     <div class="topbar"><button class="round" data-action="home" aria-label="${t('back')}">${icon('arrowLeft')}</button><div class="spacer"></div>${coinPill(progress.coins)}</div>
     <div class="heading">${t('kitchens')} · ★ ${totalStars(progress)}</div>
-    <div class="kitchens">${cards}</div>
+    <div class="kitchens">${chapters}</div>
   </main>`
 }
 

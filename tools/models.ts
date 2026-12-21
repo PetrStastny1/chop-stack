@@ -15,7 +15,7 @@ export const PROPS = [
   'pot-stew', 'pot-stew-lid', 'cutting-board', 'cutting-board-round', 'cooking-knife-chopping', 'cooking-knife', 'frying-pan',
   'plate', 'knife-block', 'utensil-knife', 'cooking-spatula', 'cake-slicer', 'pizza-cutter', 'cooking-fork', 'cheese-slicer',
   'pizza-box', 'can', 'steamer', 'chopstick', 'cutting-board-japanese', 'bowl-broth', 'chinese', 'dim-sum', 'glass-wine', 'soda',
-  'cocktail', 'frappe', 'grapes', 'cherries', 'meat-tenderizer', 'pepper', 'barrel', 'cake', 'pie', 'pot', 'pepper-mill', 'shaker-salt', 'shaker-pepper', 'bottle-oil', 'bottle-ketchup', 'mortar-pestle',
+  'cocktail', 'frappe', 'grapes', 'cherries', 'meat-tenderizer', 'pepper', 'barrel', 'cake', 'pie', 'pot', 'cup-coffee', 'donut', 'fries', 'soda-glass', 'wine-red', 'wine-white', 'loaf-round', 'cup-tea', 'pepper-mill', 'shaker-salt', 'shaker-pepper', 'bottle-oil', 'bottle-ketchup', 'mortar-pestle',
   'rollingPin', 'whisk', 'mug', 'bowl', 'honey', 'soy', 'utensil-spoon', 'cooking-spoon', 'carton', 'plate-dinner',
 ]
 

@@ -2,13 +2,13 @@
 import { COINS } from './config.ts'
 
 export type KnifeId =
-  | 'chef' | 'cleaver' | 'butter' | 'spatula' | 'mint' | 'cake' | 'pizza' | 'ruby' | 'fork' | 'cheese' | 'gold' | 'night'
+  | 'chef' | 'cleaver' | 'butter' | 'spatula' | 'mint' | 'cake' | 'pizza' | 'ruby' | 'emerald' | 'cheese' | 'gold' | 'night'
 
 export interface KnifeLook {
   id: KnifeId
   price: number
   /** Kenney model, its tint, and the colour of the swoosh. */
-  model: 'cooking-knife' | 'cooking-knife-chopping' | 'utensil-knife' | 'cooking-spatula' | 'cake-slicer' | 'pizza-cutter' | 'cooking-fork' | 'cheese-slicer'
+  model: 'cooking-knife' | 'cooking-knife-chopping' | 'utensil-knife' | 'cooking-spatula' | 'cake-slicer' | 'pizza-cutter' | 'cheese-slicer'
   blade: string
   trail: string
   /** Extra coins for every served dish, in per cent: the reason to save up for the dearer knives. */
@@ -24,7 +24,7 @@ export const KNIVES: readonly KnifeLook[] = [
   { id: 'cake', price: 600, model: 'cake-slicer', blade: '#ffe0f0', trail: '#ffb3d9', bonus: 15 },
   { id: 'pizza', price: 800, model: 'pizza-cutter', blade: '#ffffff', trail: '#ffcf8a', bonus: 15 },
   { id: 'ruby', price: 1000, model: 'cooking-knife-chopping', blade: '#ff9aa8', trail: '#ff7a8a', bonus: 20 },
-  { id: 'fork', price: 1250, model: 'cooking-fork', blade: '#ffffff', trail: '#d0e8ff', bonus: 20 },
+  { id: 'emerald', price: 1250, model: 'cooking-knife-chopping', blade: '#7fe0a8', trail: '#7fe0a8', bonus: 20 },
   { id: 'cheese', price: 1500, model: 'cheese-slicer', blade: '#fff1a8', trail: '#ffe066', bonus: 25 },
   { id: 'gold', price: 2000, model: 'cooking-knife', blade: '#ffd34d', trail: '#ffd34d', bonus: 30 },
   { id: 'night', price: 2600, model: 'cooking-knife-chopping', blade: '#7f92c0', trail: '#8fb4ff', bonus: 40 },

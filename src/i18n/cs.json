@@ -3,7 +3,7 @@
   "tagline": "Přetoč nůž. Krájej jen to, co chce lístek.",
   "play": "Hrát",
   "continue": "Objednávka {n}",
-  "kitchens": "Kuchyně",
+  "kitchens": "Objednávky",
   "knives": "Nože",
   "settings": "Nastavení",
   "pause": "Pauza",
@@ -74,7 +74,15 @@
   "knife.spatula": "Obracečka",
   "knife.cake": "Dortová lopatka",
   "knife.pizza": "Kolečko na pizzu",
-  "knife.fork": "Velká vidlička",
   "knife.cheese": "Kráječ sýra",
-  "coinBonus": "+{n} % mincí"
+  "coinBonus": "+{n} % mincí",
+  "knife.emerald": "Smaragdový sekáček",
+  "chapter": "Kapitola {n}",
+  "kitchen.diner": "Americký diner",
+  "kitchen.trattoria": "Trattoria",
+  "kitchen.taqueria": "Taquería",
+  "kitchen.noodles": "Nudlárna",
+  "kitchen.beach": "Plážový bar",
+  "kitchen.chalet": "Horská chata",
+  "dish.dimsum": "Dim sum"
 }

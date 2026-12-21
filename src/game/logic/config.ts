@@ -36,8 +36,8 @@ export const CUT_REACH = 0.1
 /** Wrong cuts (foreign item or one the ticket no longer needs) before the dish is ruined. */
 export const MISTAKES_TO_RUIN = 3
 
-/** The knife drops into the pot once its pivot passes this far before the pot's centre. */
-export const POT_REACH = 0.35
+/** The order is served once the knife reaches the chopping block at the end (its pivot this far before the centre). */
+export const POT_REACH = 0.9
 
 export const COINS = {
   perStar: 10,

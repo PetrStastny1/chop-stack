@@ -1,11 +1,13 @@
 // The 3D kitchen: a long chopping board on a counter, tiled wall with shelves, the knife, the food, the chef
 // who follows along behind the counter, and the pot on the stove at the end. Reads the run, never changes it.
 import {
+  ACESFilmicToneMapping,
   AnimationAction,
   AnimationMixer,
   BackSide,
   Box3,
   BoxGeometry,
+  CylinderGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -20,6 +22,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  PCFSoftShadowMap,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -48,7 +51,9 @@ const CHEF_Z = -1.62
 /** The chef stands on the kitchen floor behind the counter: only his upper body shows over it. */
 const CHEF_FLOOR = -1.0
 /** From the head bone (base of the skull) up to where the chef's hat sits. */
-const HAT_LIFT = 0.3
+const HAT_LIFT = 0.22
+/** Height of the chopping block at the end of the counter. */
+const BLOCK_HEIGHT = 0.55
 const WALL_Z = -2.4
 
 interface ItemView {
@@ -151,6 +156,7 @@ export class Kitchen {
   private readonly fx: Effects
   private readonly hemi = new HemisphereLight('#fff6e6', '#7a5a3a', 1.25)
   private steamTime = 0
+  private blockTime = 0
   private items: ItemView[] = []
   private pieces: Piece[] = []
   private chef: { root: Group; mixer: AnimationMixer; actions: Record<string, AnimationAction>; current: string; x: number; hat: Group; head: Object3D | null } | null = null
@@ -176,6 +182,8 @@ export class Kitchen {
     this.assets = assets
     renderer.localClippingEnabled = true
     renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = PCFSoftShadowMap
+    renderer.toneMapping = ACESFilmicToneMapping
     this.scene.background = new Color('#f4e6d0')
     this.scene.add(this.hemi)
     this.sun.position.set(-3, 7, 6)
@@ -257,21 +265,7 @@ export class Kitchen {
       prop.rotation.y = (rnd() - 0.5) * 0.6
       this.level.add(prop)
     }
-    if (theme.signature !== 'lanterns' && theme.signature !== 'bunting') {
-      // A rail on the wall with this kitchen's tools hanging from it.
-      const steel = new MeshStandardMaterial({ color: '#c9ccd2', metalness: 0.6, roughness: 0.35 })
-      const rail = new Mesh(new BoxGeometry(end - start, 0.05, 0.05), steel)
-      rail.position.set((start + end) / 2, 1.55, WALL_Z + 0.08)
-      this.level.add(rail)
-      for (let x = start + 0.8; x < end - 0.8; x += 0.9 + rnd() * 1.2) {
-        // Kenney tools lie flat along x: stand them up against the wall, handle up.
-        const tool = this.assets.fitted(theme.hanging[Math.floor(rnd() * theme.hanging.length)], 0.8, 0.3)
-        tool.rotation.set(Math.PI / 2, 0, Math.PI / 2 + (rnd() - 0.5) * 0.15)
-        tool.position.set(x, 1.56, WALL_Z + 0.16)
-        this.level.add(tool)
-      }
-    }
-    this.signature(theme.signature, start, end, rnd)
+    this.signature(theme, start, end, rnd)
     // Back counter under the wall (depth) and the main counter.
     const stone = new MeshStandardMaterial({ color: theme.worktop, roughness: 0.55 })
     const cabinet = new MeshStandardMaterial({ color: theme.cabinet, roughness: 0.7 })
@@ -279,16 +273,40 @@ export class Kitchen {
     top.position.set((start + end) / 2, -0.12, -0.35)
     top.receiveShadow = true
     this.level.add(top)
-    const front = new Mesh(new BoxGeometry(end - start, 9, 0.1), cabinet)
-    front.position.set((start + end) / 2, -4.7, 0.78)
-    this.level.add(front)
-    for (let x = start; x < end; x += 1.4) {
-      const handle = new Mesh(new BoxGeometry(0.36, 0.05, 0.05), new MeshStandardMaterial({ color: theme.handle, metalness: 0.5, roughness: 0.4 }))
-      handle.position.set(x + 0.7, -0.4, 0.85)
-      this.level.add(handle)
-      const gap = new Mesh(new BoxGeometry(0.03, 1.5, 0.02), new MeshBasicMaterial({ color: new Color(theme.cabinet).multiplyScalar(0.7) }))
-      gap.position.set(x, -1.0, 0.84)
-      this.level.add(gap)
+    // The counter front: a thick worktop edge, then cabinet doors with raised panels and handles.
+    const carcass = new Mesh(new BoxGeometry(end - start, 9, 0.1), new MeshStandardMaterial({ color: new Color(theme.cabinet).multiplyScalar(0.62), roughness: 0.8 }))
+    carcass.position.set((start + end) / 2, -4.7, 0.74)
+    this.level.add(carcass)
+    const edge = new Mesh(new BoxGeometry(end - start, 0.14, 0.12), stone)
+    edge.position.set((start + end) / 2, -0.12, 0.8)
+    edge.castShadow = true
+    this.level.add(edge)
+    const handleMaterial = new MeshStandardMaterial({ color: theme.handle, metalness: 0.6, roughness: 0.3 })
+    const panel = new MeshStandardMaterial({ color: new Color(theme.cabinet).multiplyScalar(1.12), roughness: 0.65 })
+    for (let x = start; x < end; x += 1.2) {
+      // Top drawer and a tall door below it, each with a raised panel.
+      for (const [y, h] of [[-0.42, 0.42], [-1.55, 1.7]] as const) {
+        const door = new Mesh(new BoxGeometry(1.14, h, 0.06), cabinet)
+        door.position.set(x + 0.6, y, 0.8)
+        const inner = new Mesh(new BoxGeometry(0.96, h - 0.16, 0.03), panel)
+        inner.position.set(x + 0.6, y, 0.84)
+        door.receiveShadow = inner.receiveShadow = true
+        this.level.add(door, inner)
+      }
+      const handle = new Mesh(new BoxGeometry(0.32, 0.04, 0.05), handleMaterial)
+      handle.position.set(x + 0.6, -0.42, 0.87)
+      const knob = new Mesh(new SphereGeometry(0.035, 10, 8), handleMaterial)
+      knob.position.set(x + 1.02, -1.1, 0.87)
+      this.level.add(handle, knob)
+    }
+    // Life on the back counter: boards, bowls and jars between the wall and the line.
+    const backProps = ['cutting-board-round', 'bowl', 'plate-dinner', 'pot-stew', 'mortar-pestle', 'carton', 'pepper-mill', ...theme.shelfProps.slice(0, 3)]
+    for (let x = start + 0.6; x < end - 1; x += 1.2 + rnd() * 1.6) {
+      if (Math.abs(x - level.potX) < 1.6) continue
+      const prop = this.assets.fitted(backProps[Math.floor(rnd() * backProps.length)], 0.55, 0.45)
+      prop.position.set(x, -0.06, -1.05 - rnd() * 0.2)
+      prop.rotation.y = (rnd() - 0.5) * 1.2
+      this.level.add(prop)
     }
     // The long chopping board the knife runs along: its top is y = 0.
     this.wood.repeat.set((level.potX + 1.4) / 2.2, 1)
@@ -297,13 +315,9 @@ export class Kitchen {
     board.receiveShadow = board.castShadow = true
     this.level.add(board)
 
-    // The stove and the pot at the end.
-    const stove = new Mesh(new BoxGeometry(2.0, 0.1, 1.6), new MeshStandardMaterial({ color: '#2f3237', roughness: 0.4, metalness: 0.3 }))
-    stove.position.set(level.potX, -0.04, -0.1)
-    stove.receiveShadow = true
-    this.level.add(stove)
-    this.pot = this.assets.fitted('pot-stew', 1.5, 1.0)
-    this.pot.position.set(level.potX, 0.01, -0.1)
+    // At the end, a thick end-grain chopping block: the knife's last flip bites into it and the dish is served.
+    this.pot = this.endBlock()
+    this.pot.position.set(level.potX, 0, 0)
     this.level.add(this.pot)
 
     // Food and pans.
@@ -365,9 +379,19 @@ export class Kitchen {
       const head = root.getObjectByName('Head') ?? root.getObjectByName('mixamorigHead')
       const hat = new Group()
       const white = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 })
-      const band = new Mesh(new BoxGeometry(0.34, 0.12, 0.34).translate(0, 0.06, 0), white)
-      const puff = new Mesh(new SphereGeometry(0.24, 12, 8).scale(1, 0.9, 1).translate(0, 0.27, 0), white)
-      hat.add(band, puff)
+      // A chef's toque: a round band and a pleated, puffy crown.
+      const band = new Mesh(new CylinderGeometry(0.135, 0.13, 0.1, 20).translate(0, 0.05, 0), white)
+      const crown = new Mesh(new CylinderGeometry(0.16, 0.14, 0.14, 20).translate(0, 0.17, 0), white)
+      hat.add(band, crown)
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2
+        const pleat = new Mesh(new SphereGeometry(0.085, 10, 8), white)
+        pleat.position.set(Math.cos(a) * 0.1, 0.25, Math.sin(a) * 0.1)
+        hat.add(pleat)
+      }
+      const top = new Mesh(new SphereGeometry(0.12, 12, 10).scale(1, 0.75, 1), white)
+      top.position.y = 0.28
+      hat.add(top)
       hat.traverse((o) => ((o as Mesh).castShadow = true))
       // The hat lives in the scene and follows the head bone each frame (the bone's own scale is the FBX's).
       this.scene.add(root, hat)
@@ -381,7 +405,8 @@ export class Kitchen {
   }
 
   /** The kitchen's own piece of decor along the wall. */
-  private signature(kind: Theme['signature'], start: number, end: number, rnd: () => number): void {
+  private signature(theme: Theme, start: number, end: number, rnd: () => number): void {
+    const kind = theme.signature
     const glow = (colour: string, intensity = 1.6) => new MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: intensity, roughness: 0.6 })
     if (kind === 'oven') {
       // Wood-fired ovens: a brick dome with a glowing mouth.
@@ -418,13 +443,54 @@ export class Kitchen {
       }
     } else if (kind === 'bunting') {
       // Paper flags in a zigzag across the tiles.
-      const colours = ['#ff8fb0', '#ffd34d', '#7fd8b0', '#8fc4ff']
+      const colours = theme.flags ?? ['#ff8fb0', '#ffd34d', '#7fd8b0', '#8fc4ff']
       let i = 0
       for (let x = start; x < end; x += 0.42) {
         const flag = new Mesh(new CircleGeometry(0.2, 3), new MeshStandardMaterial({ color: colours[i++ % colours.length], side: DoubleSide }))
         flag.rotation.z = -Math.PI / 2
         flag.position.set(x, 1.95 - Math.abs(Math.sin(x * 0.6)) * 0.3, WALL_Z + 0.05)
         this.level.add(flag)
+      }
+    } else if (kind === 'picado') {
+      // Papel picado: rows of bright paper flags.
+      const colours = theme.flags ?? ['#ff6a3d']
+      let i = 0
+      for (let x = start; x < end; x += 0.5) {
+        const flag = new Mesh(new PlaneGeometry(0.4, 0.5), new MeshStandardMaterial({ color: colours[i++ % colours.length], side: DoubleSide }))
+        flag.position.set(x, 1.85 - Math.abs(Math.sin(x * 0.45)) * 0.2, WALL_Z + 0.06)
+        this.level.add(flag)
+      }
+    } else if (kind === 'neon') {
+      // A pink and blue neon stripe along the wall.
+      for (const [y, colour] of [[1.75, '#ff4fa3'], [1.6, '#4fd8ff']] as const) {
+        const tube = new Mesh(new BoxGeometry(end - start, 0.05, 0.05), glow(colour, 2.4))
+        tube.position.set((start + end) / 2, y, WALL_Z + 0.06)
+        this.level.add(tube)
+      }
+    } else if (kind === 'plants') {
+      // Pots of basil and herbs on the wall shelf ends and hanging garlic-coloured globes.
+      for (let x = start + 1; x < end - 1; x += 2.2) {
+        const pot = new Mesh(new CylinderGeometry(0.16, 0.12, 0.22, 14), new MeshStandardMaterial({ color: '#b8643a', roughness: 0.9 }))
+        pot.position.set(x, 1.5, WALL_Z + 0.3)
+        const leaves = new Mesh(new SphereGeometry(0.22, 10, 8), new MeshStandardMaterial({ color: '#3f8f3a', roughness: 0.9 }))
+        leaves.scale.set(1, 0.8, 1)
+        leaves.position.set(x, 1.72, WALL_Z + 0.3)
+        const ledge = new Mesh(new BoxGeometry(0.5, 0.04, 0.32), new MeshStandardMaterial({ color: '#5a3820' }))
+        ledge.position.set(x, 1.37, WALL_Z + 0.2)
+        this.level.add(pot, leaves, ledge)
+      }
+    } else if (kind === 'beams') {
+      // Heavy timber beams and a warm lamp glow.
+      const timber = new MeshStandardMaterial({ color: '#4a2a18', roughness: 0.9 })
+      const beam = new Mesh(new BoxGeometry(end - start, 0.22, 0.3), timber)
+      beam.position.set((start + end) / 2, 1.8, WALL_Z + 0.15)
+      this.level.add(beam)
+      for (let x = start + 2; x < end - 1; x += 4) {
+        const post = new Mesh(new BoxGeometry(0.22, 3.4, 0.25), timber)
+        post.position.set(x, 1.0, WALL_Z + 0.15)
+        const lamp = new Mesh(new SphereGeometry(0.12, 12, 8), glow('#ffcf7a', 2.2))
+        lamp.position.set(x + 2, 1.55, WALL_Z + 0.35)
+        this.level.add(post, lamp)
       }
     } else if (kind === 'copper') {
       // Copper pots and pans hanging from the rail between the tools.
@@ -441,6 +507,31 @@ export class Kitchen {
       }
     }
     void rnd
+  }
+
+  private endBlock(): Group {
+    const block = new Group()
+    const rings = document.createElement('canvas')
+    rings.width = rings.height = 128
+    const g = rings.getContext('2d')!
+    g.fillStyle = '#d9a46a'
+    g.fillRect(0, 0, 128, 128)
+    for (let r = 6; r < 64; r += 5) {
+      g.strokeStyle = `rgba(120, 70, 30, ${0.15 + (r % 3) * 0.06})`
+      g.lineWidth = 1.5
+      g.beginPath()
+      g.arc(64, 64, r, 0, Math.PI * 2)
+      g.stroke()
+    }
+    const top = new CanvasTexture(rings)
+    top.colorSpace = SRGBColorSpace
+    const side = new MeshStandardMaterial({ map: this.wood, color: '#c48a52', roughness: 0.8 })
+    const face = new MeshStandardMaterial({ map: top, roughness: 0.75 })
+    const body = new Mesh(new CylinderGeometry(0.95, 1.0, BLOCK_HEIGHT, 32), [side, face, side])
+    body.position.y = BLOCK_HEIGHT / 2
+    body.castShadow = body.receiveShadow = true
+    block.add(body)
+    return block
   }
 
   private play(name: string, once = false): void {
@@ -547,10 +638,10 @@ export class Kitchen {
 
   private serve(state: RunState): void {
     const level = state.level
-    this.fx.juice(level.potX, 0.8, '#ffd27a', 20, 1.2)
+    this.fx.dust(level.potX - 0.1, BLOCK_HEIGHT + 0.04)
     this.fx.celebrate(level.potX, state.stars)
     this.dish = this.assets.fitted(DISHES[level.dish].model, 1.1, 0.8)
-    this.dish.position.set(level.potX, 1.05, 0.3)
+    this.dish.position.set(level.potX, BLOCK_HEIGHT + 0.95, 0.3)
     this.dish.scale.setScalar(0.01)
     this.scene.add(this.dish)
     this.dishTime = 0
@@ -567,8 +658,18 @@ export class Kitchen {
     this.time += dt
     const portrait = this.height > this.width
     // Knife pose.
-    this.knife.position.set(knife.x, knife.y, 0)
-    this.knife.rotation.z = knife.angle
+    if (knife.mode === 'pot') {
+      // The last flip ends with the blade buried in the block, tip down, swaying a little.
+      this.blockTime += dt
+      const k = Math.min(1, this.blockTime / 0.12)
+      const target = { x: state.level.potX - 0.1, y: BLOCK_HEIGHT + KNIFE.blade - 0.22 }
+      this.knife.position.set(knife.x + (target.x - knife.x) * k, knife.y + (target.y - knife.y) * k, 0)
+      this.knife.rotation.z = -Math.PI / 2 + Math.sin(this.blockTime * 30) * Math.exp(-this.blockTime * 6) * 0.12
+    } else {
+      this.blockTime = 0
+      this.knife.position.set(knife.x, knife.y, 0)
+      this.knife.rotation.z = knife.angle
+    }
     // The swoosh follows the blade from its tip to a third of the way in.
     const c = Math.cos(knife.angle)
     const sn = Math.sin(knife.angle)
@@ -582,7 +683,6 @@ export class Kitchen {
     this.steamTime -= dt
     if (this.steamTime <= 0) {
       this.steamTime = 0.5
-      if (Math.abs(this.camX - state.level.potX) < 6) this.fx.steam(state.level.potX, 1)
     }
 
     // Food bobs a little while waiting; pieces and drops fly.
@@ -661,7 +761,7 @@ export class Kitchen {
     this.sun.position.set(this.camX - 3, 7, 6)
     this.sun.target.position.set(this.camX, 0, -0.5)
     this.flash = Math.max(0, this.flash - dt * 4)
-    this.renderer.toneMappingExposure = 1 + this.flash * 0.25
+    this.renderer.toneMappingExposure = 1.12 + this.flash * 0.25
     this.renderer.render(this.scene, this.camera)
   }
 

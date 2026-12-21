@@ -202,12 +202,12 @@ export class Effects {
   }
 
   /** Dust and wood chips where the knife bites into the board. */
-  dust(x: number): void {
+  dust(x: number, y = 0.04): void {
     for (let i = 0; i < 6; i++) {
       const s = this.sprite('#f0d6b0', this.dot, false, 0.8)
       const size = 0.08 + Math.random() * 0.1
       s.scale.setScalar(size)
-      s.position.set(x, 0.04, 0.3)
+      s.position.set(x, y, 0.3)
       const dir = i % 2 ? 1 : -1
       this.add({ object: s, vel: new Vector3(dir * (0.6 + Math.random()), 0.6 + Math.random() * 0.8, 0), spin: 0, life: 0.35, gravity: 6, grow: 0.8, size, fade: 'out', floor: false })
     }

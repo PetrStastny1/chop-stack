@@ -174,3 +174,12 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 @keyframes tapping { 50% { transform: translateY(4px) scale(0.92); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+
+/* Each order's node carries its kitchen's colour along the bottom. */
+.node { border-bottom: 5px solid transparent; }
+.node[data-kitchen='stand'] { border-bottom-color: #5f8f86; }
+.node[data-kitchen='pizzeria'] { border-bottom-color: #b8432c; }
+.node[data-kitchen='sushi'] { border-bottom-color: #e23b30; }
+.node[data-kitchen='grill'] { border-bottom-color: #2b2d31; }
+.node[data-kitchen='fruitbar'] { border-bottom-color: #f28fb0; }
+.node[data-kitchen='grand'] { border-bottom-color: #d8b45a; }
