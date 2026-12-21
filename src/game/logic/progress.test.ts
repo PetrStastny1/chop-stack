@@ -18,10 +18,10 @@ test('a served order pays coins, keeps the best stars and opens the next; a fail
 
 test('knives cost coins once and are put to use', () => {
   const rich = { ...freshProgress(), coins: 200 }
-  const bought = buyKnife(rich, 'cleaver')!
+  const bought = buyKnife(rich, 'santoku')!
   assert.equal(bought.coins, 50)
-  assert.equal(bought.knife, 'cleaver')
-  assert.equal(buyKnife(bought, 'cleaver'), null)
+  assert.equal(bought.knife, 'santoku')
+  assert.equal(buyKnife(bought, 'santoku'), null)
   assert.equal(buyKnife(bought, 'night'), null)
 })
 

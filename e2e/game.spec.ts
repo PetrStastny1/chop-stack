@@ -78,10 +78,10 @@ test('kitchens and knives: an open order starts from the map; a knife is bought 
   await page.getByTestId('pause').click()
   await page.locator('[data-action="home"]').click()
   await page.getByTestId('knives').click()
-  await page.locator('[data-action="buy"][data-knife="cleaver"]').click()
-  await expect(page.getByTestId('knife-cleaver')).toContainText('In use')
+  await page.locator('[data-action="buy"][data-knife="santoku"]').click()
+  await expect(page.getByTestId('knife-santoku')).toContainText('In use')
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE)
-  expect(saved).toMatchObject({ coins: 250, knife: 'cleaver', knives: ['chef', 'cleaver'] })
+  expect(saved).toMatchObject({ coins: 250, knife: 'santoku', knives: ['chef', 'santoku'] })
 })
 
 test('a phone held upright: tapping the counter flips the knife and the scoreboard stays on screen', async ({ browser }) => {

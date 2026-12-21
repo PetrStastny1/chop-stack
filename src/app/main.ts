@@ -8,7 +8,7 @@ import { PERFECT_ZONE, STEP } from '../game/logic/config.ts'
 import { buyKnife, complete, completeDaily, dailyCoins, dailyIndex, dailyStreak, dayNumber, KNIVES, perfectZone, type KnifeId, type Progress } from '../game/logic/progress.ts'
 import { sliceable, startRun, step, tap, type Knife, type Level, type RunEvent, type RunState } from '../game/logic/run.ts'
 import { loadAssets, type Assets } from '../game/render3d/assets.ts'
-import { Kitchen } from '../game/render3d/kitchen.ts'
+import { Kitchen, type ChaseView } from '../game/render3d/kitchen.ts'
 import { knifeObject } from '../game/render3d/knifeModel.ts'
 import { renderThumbs } from '../game/render3d/thumbs.ts'
 import { loadProgress, saveProgress } from '../game/storage/save.ts'
@@ -457,7 +457,7 @@ function frame(now: number): void {
 /** A shop picture of a knife: the flight model tipped forty degrees, blade up and to the right. */
 function tiltedKnife(look: (typeof KNIVES)[number]): Group {
   const g = new Group()
-  const k = knifeObject(look, assets)
+  const k = knifeObject(look)
   k.rotation.z = 0.7
   g.add(k)
   return g
@@ -478,7 +478,7 @@ async function boot(): Promise<void> {
   const names = [...new Set([...Object.values(INGREDIENTS).map((i) => i.model), ...Object.values(DISHES).map((d) => d.model)])]
   const pictures = renderThumbs(assets, [
     ...names.map((model) => ({ key: model, model })),
-    ...KNIVES.map((k) => ({ key: `knife:${k.id}`, model: k.model, size: 140, object: () => tiltedKnife(k) })),
+    ...KNIVES.map((k) => ({ key: `knife:${k.id}`, model: k.id, size: 280, object: () => tiltedKnife(k) })),
   ])
   thumbs = pictures
   knifeThumbs = new Map(KNIVES.map((k) => [k.id, pictures.get(`knife:${k.id}`) ?? '']))
@@ -526,7 +526,7 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) {
       }
       skipDraw = false
     },
-    framing: (f: { span: number; ahead: number; height: number } | null) => {
+    framing: (f: ChaseView | null) => {
       kitchen.framing = f
     },
     /** Hides menus and HUD for a clean store picture. */

@@ -2,36 +2,40 @@
 import { COINS } from './config.ts'
 
 export type KnifeId =
-  | 'chef' | 'cleaver' | 'butter' | 'spatula' | 'mint' | 'cake' | 'pizza' | 'ruby' | 'emerald' | 'cheese' | 'gold' | 'night'
+  | 'chef' | 'santoku' | 'cleaver' | 'bread' | 'mint' | 'candy' | 'butcher' | 'ruby' | 'emerald' | 'damascus' | 'gold' | 'night'
+
+/** Blade shapes of the hand-built knives (render3d/knifeModel.ts). */
+export type KnifeShape = 'chef' | 'santoku' | 'cleaver' | 'bread' | 'nakiri' | 'fillet' | 'butcher' | 'gyuto'
 
 export interface KnifeLook {
   id: KnifeId
   price: number
-  /** Kenney model, its tint, and the colour of the swoosh. */
-  model: 'cooking-knife' | 'cooking-knife-chopping' | 'utensil-knife' | 'cooking-spatula' | 'cake-slicer' | 'pizza-cutter' | 'cheese-slicer'
+  shape: KnifeShape
+  /** Polished steel, a Damascus pattern, gold, or a lacquered colour (the blade colour). */
+  finish: 'steel' | 'damascus' | 'gold' | 'colour'
   blade: string
+  /** The edge stripe and the swoosh. */
   trail: string
   /** Extra coins for every served dish, in per cent: the reason to save up for the dearer knives. */
   bonus: number
   /** How much wider the perfect (centre) cut is, in per cent: the knife's feel in play. */
   sharp: number
-  /** Handle colour of the hand-built knives. */
   handle: string
 }
 
 export const KNIVES: readonly KnifeLook[] = [
-  { id: 'chef', price: 0, model: 'cooking-knife', blade: '#ffffff', trail: '#ffffff', bonus: 0, sharp: 0, handle: '#8a4b2a' },
-  { id: 'cleaver', price: 150, model: 'cooking-knife-chopping', blade: '#ffffff', trail: '#fff3c4', bonus: 5, sharp: 0, handle: '#3b2418' },
-  { id: 'butter', price: 250, model: 'utensil-knife', blade: '#ffffff', trail: '#fff8e0', bonus: 5, sharp: 10, handle: '#8a4b2a' },
-  { id: 'spatula', price: 350, model: 'cooking-spatula', blade: '#ffffff', trail: '#ffe0b0', bonus: 10, sharp: 10, handle: '#8a4b2a' },
-  { id: 'mint', price: 450, model: 'cooking-knife', blade: '#b8ffe0', trail: '#8ff5cf', bonus: 10, sharp: 20, handle: '#2e6b58' },
-  { id: 'cake', price: 600, model: 'cake-slicer', blade: '#ffe0f0', trail: '#ffb3d9', bonus: 15, sharp: 20, handle: '#8a4b2a' },
-  { id: 'pizza', price: 800, model: 'pizza-cutter', blade: '#ffffff', trail: '#ffcf8a', bonus: 15, sharp: 25, handle: '#8a4b2a' },
-  { id: 'ruby', price: 1000, model: 'cooking-knife-chopping', blade: '#ff9aa8', trail: '#ff7a8a', bonus: 20, sharp: 30, handle: '#5a1a24' },
-  { id: 'emerald', price: 1250, model: 'cooking-knife-chopping', blade: '#7fe0a8', trail: '#7fe0a8', bonus: 20, sharp: 35, handle: '#1f4a33' },
-  { id: 'cheese', price: 1500, model: 'cheese-slicer', blade: '#fff1a8', trail: '#ffe066', bonus: 25, sharp: 40, handle: '#8a4b2a' },
-  { id: 'gold', price: 2000, model: 'cooking-knife', blade: '#ffd34d', trail: '#ffd34d', bonus: 30, sharp: 50, handle: '#2a1a12' },
-  { id: 'night', price: 2600, model: 'cooking-knife-chopping', blade: '#7f92c0', trail: '#8fb4ff', bonus: 40, sharp: 60, handle: '#161b2a' },
+  { id: 'chef', price: 0, shape: 'chef', finish: 'steel', blade: '#ffffff', trail: '#ffffff', handle: '#8a4b2a', bonus: 0, sharp: 0 },
+  { id: 'santoku', price: 150, shape: 'santoku', finish: 'steel', blade: '#ffffff', trail: '#3fd0c9', handle: '#1d1d22', bonus: 5, sharp: 0 },
+  { id: 'cleaver', price: 250, shape: 'cleaver', finish: 'steel', blade: '#ffffff', trail: '#ffb43c', handle: '#3b2418', bonus: 5, sharp: 10 },
+  { id: 'bread', price: 350, shape: 'bread', finish: 'steel', blade: '#ffffff', trail: '#ff8a3c', handle: '#c98a4b', bonus: 10, sharp: 10 },
+  { id: 'mint', price: 450, shape: 'nakiri', finish: 'colour', blade: '#5fe0b0', trail: '#ffffff', handle: '#1f6b52', bonus: 10, sharp: 20 },
+  { id: 'candy', price: 600, shape: 'fillet', finish: 'colour', blade: '#3fb0ff', trail: '#ff4fd8', handle: '#e03aa8', bonus: 15, sharp: 20 },
+  { id: 'butcher', price: 800, shape: 'butcher', finish: 'steel', blade: '#ffffff', trail: '#ff4a4a', handle: '#22201f', bonus: 15, sharp: 25 },
+  { id: 'ruby', price: 1000, shape: 'chef', finish: 'colour', blade: '#ff4d6d', trail: '#ffd0d8', handle: '#5a1a24', bonus: 20, sharp: 30 },
+  { id: 'emerald', price: 1250, shape: 'cleaver', finish: 'colour', blade: '#1fcf7a', trail: '#d8ffe9', handle: '#123d2a', bonus: 20, sharp: 35 },
+  { id: 'damascus', price: 1500, shape: 'gyuto', finish: 'damascus', blade: '#ffffff', trail: '#b07cff', handle: '#6b2f2a', bonus: 25, sharp: 40 },
+  { id: 'gold', price: 2000, shape: 'santoku', finish: 'gold', blade: '#ffc93c', trail: '#fff3b0', handle: '#2a1a12', bonus: 30, sharp: 50 },
+  { id: 'night', price: 2600, shape: 'nakiri', finish: 'colour', blade: '#2b3352', trail: '#4fd2ff', handle: '#0f1220', bonus: 40, sharp: 60 },
 ]
 
 export interface Settings {

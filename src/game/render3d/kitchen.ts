@@ -51,6 +51,19 @@ const CHEF_Z = -1.62
 const CHEF_FLOOR = -1.0
 /** From the head bone (base of the skull) up to where the chef's hat sits. */
 const HAT_LIFT = 0.22
+/** Camera placement relative to the knife: metres behind it, up, in front of the counter, the look-at point ahead
+ * of it and its height, and the field of view. */
+export interface ChaseView {
+  back: number
+  height: number
+  front: number
+  lead: number
+  lookY: number
+  fov: number
+}
+const CHASE_PORTRAIT: ChaseView = { back: 1.7, height: 2.0, front: 1.45, lead: 1.9, lookY: 0.45, fov: 58 }
+const CHASE_WIDE: ChaseView = { back: 1.7, height: 2.1, front: 2.7, lead: 2.3, lookY: 0.55, fov: 44 }
+
 /** Where the row of boards ends (the backstop). */
 const finishEnd = (level: Level) => level.finishX + level.boards.length * BOARD_WIDTH
 const WALL_Z = -2.4
@@ -158,6 +171,7 @@ export class Kitchen {
   private pieces: Piece[] = []
   private chef: { root: Group; mixer: AnimationMixer; actions: Record<string, AnimationAction>; current: string; x: number; hat: Group; head: Object3D | null } | null = null
   private fallTime = 0
+  private camY = 0
   private camX = 0
   private shake = 0
   private time = 0
@@ -210,7 +224,7 @@ export class Kitchen {
   /** The knife in the player's hand: a chef's knife standing in the x-y plane, blade towards +x from the pivot. */
   setKnife(look: KnifeLook): void {
     this.knife.clear()
-    this.knife.add(knifeObject(look, this.assets))
+    this.knife.add(knifeObject(look))
     this.fx.swooshColour.set(look.trail)
   }
 
@@ -645,8 +659,8 @@ export class Kitchen {
   }
 
   /** Draws a frame. `knife` is the interpolated knife pose; dt is real seconds since the last frame. */
-  /** Store media only: a closer, framed shot (span of counter in metres, camera lead ahead of the knife). */
-  framing: { span: number; ahead: number; height: number } | null = null
+  /** Store media only: a different camera placement (see CHASE_PORTRAIT). */
+  framing: ChaseView | null = null
 
   render(state: RunState, knife: Knife, dt: number): void {
     this.time += dt
@@ -724,22 +738,21 @@ export class Kitchen {
       }
     }
 
-    // Camera: follows the knife, a bit more of the counter ahead than behind.
-    const ahead = this.framing?.ahead ?? (portrait ? 0.7 : 1.5)
-    const goal = Math.min(knife.x + ahead, finishEnd(state.level) - (portrait ? 0.5 : 1.4))
+    // Camera: a three-quarter chase view from behind and in front of the knife, looking down the counter, so the
+    // stacks ahead line up in perspective (Slice Master's framing) and the knife stays big in the foreground.
+    const goal = Math.min(knife.x, finishEnd(state.level) - 1.2)
     this.camX += (goal - this.camX) * Math.min(1, dt * 5)
     this.shake = Math.max(0, this.shake - dt * 1.6)
     const sx = (Math.random() - 0.5) * this.shake * this.shakeScale * 0.5
     const sy = (Math.random() - 0.5) * this.shake * this.shakeScale * 0.5
-    // Keep about 4.6 m of counter in view on a phone held upright, about 8 m on a wide screen.
-    const aspect = this.width / this.height
-    const span = this.framing?.span ?? (portrait ? 2.45 : Math.min(6.2, 3.0 + aspect * 1.9))
-    this.camera.fov = portrait ? 46 : 34
-    const halfH = Math.tan((this.camera.fov * Math.PI) / 360)
-    const dist = span / 2 / (halfH * aspect)
+    const v = this.framing ?? (portrait ? CHASE_PORTRAIT : CHASE_WIDE)
+    this.camera.fov = v.fov
     this.camera.updateProjectionMatrix()
-    this.camera.position.set(this.camX + sx, dist * (this.framing?.height ?? (portrait ? 0.62 : 0.52)) + 0.2 + sy, dist * 0.86)
-    this.camera.lookAt(this.camX, portrait ? 1.5 : 0.45, -0.6)
+    // Rise with the knife on a high flip, so the apex stays on screen.
+    const lift = Math.max(0, knife.y - 1.1) * 0.6
+    this.camY += (lift - this.camY) * Math.min(1, dt * 4)
+    this.camera.position.set(this.camX - v.back + sx, v.height + this.camY + sy, v.front)
+    this.camera.lookAt(this.camX + v.lead, v.lookY + this.camY, -0.15)
     this.sun.position.set(this.camX - 3, 7, 6)
     this.sun.target.position.set(this.camX, 0, -0.5)
     this.rim.position.set(this.camX + 2, 6, -5)
