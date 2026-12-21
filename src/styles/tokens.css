@@ -1,0 +1,58 @@
+/* The only source of colours, type, spacing and motion for Cut to Order. Warm kitchen: paper tickets,
+   mustard buttons, basil for good, tomato for bad, wood and tiles behind. */
+:root {
+  --paper: #fffdf7;
+  --cream: #fff4e2;
+  --cream-deep: #f6e3c6;
+  --ink: #3b2a20;
+  --ink-soft: #7a6253;
+  --ink-faint: #b8a493;
+  --mustard: #ffc531;
+  --mustard-hi: #ffdb6e;
+  --mustard-edge: #d99a12;
+  --tomato: #ec5a3e;
+  --tomato-hi: #ff7d5e;
+  --tomato-edge: #b8361f;
+  --basil: #39a35a;
+  --basil-hi: #5cc47a;
+  --basil-edge: #237a3f;
+  --teal: #3f8f86;
+  --teal-hi: #5db0a6;
+  --teal-edge: #2b6a63;
+  --bad: #e23b30;
+  --gold: #ffcc33;
+  --gold-edge: #c78a00;
+  --shadow: 0 10px 30px rgba(59, 42, 32, 0.22);
+  --shadow-soft: 0 4px 14px rgba(59, 42, 32, 0.16);
+  --veil: rgba(43, 28, 18, 0.5);
+
+  --font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --w-body: 650;
+  --w-bold: 800;
+  --w-display: 900;
+  --text-xs: 12px;
+  --text-s: 14px;
+  --text-m: 17px;
+  --text-l: 22px;
+  --text-xl: 30px;
+  --text-hero: clamp(56px, 15vw, 96px);
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --radius: 18px;
+  --radius-l: 26px;
+
+  --fast: 140ms;
+  --mid: 260ms;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}

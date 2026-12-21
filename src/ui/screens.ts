@@ -1,0 +1,125 @@
+// Menus as HTML strings: title, kitchens map, knife shop and the sheets (pause, settings, result).
+import { DISHES, KITCHENS, LEVELS_PER_KITCHEN, type DishId } from '../content/food.ts'
+import { KNIVES, totalStars, type Progress } from '../game/logic/progress.ts'
+import { t } from '../i18n/index.ts'
+import { icon } from './icons.ts'
+
+const coinPill = (coins: number) => `<div class="pill" data-testid="coins"><span class="coin"></span><span data-coins>${coins}</span></div>`
+
+export function titleScreen(progress: Progress): string {
+  const next = Math.min(progress.open, KITCHENS.length * LEVELS_PER_KITCHEN)
+  return `<main class="screen title-screen" data-testid="title">
+    <div class="topbar">${coinPill(progress.coins)}<div class="spacer"></div>
+      <button class="round" data-action="settings" data-testid="open-settings" aria-label="${t('settings')}">${icon('settings')}</button></div>
+    <div class="logo"><h1>Cut to<span>Order</span></h1><p>${t('tagline')}</p></div>
+    <div class="menu">
+      <button class="btn primary hero" data-action="play" data-testid="play">${icon('play')} ${progress.open > 1 ? t('continue', { n: next }) : t('play')}</button>
+      <div class="row">
+        <button class="btn teal" data-action="kitchens" data-testid="kitchens">${icon('map')} ${t('kitchens')}</button>
+        <button class="btn ghost" data-action="knives" data-testid="knives">${icon('utensilsCrossed')} ${t('knives')}</button>
+      </div>
+    </div>
+  </main>`
+}
+
+export function kitchensScreen(progress: Progress, thumbs: Map<string, string>): string {
+  const cards = KITCHENS.map((kitchen, k) => {
+    const first = k * LEVELS_PER_KITCHEN + 1
+    let stars = 0
+    const nodes = Array.from({ length: LEVELS_PER_KITCHEN }, (_, i) => {
+      const n = first + i
+      const got = progress.stars[`o${n}`] ?? 0
+      stars += got
+      const locked = n > progress.open
+      const current = n === progress.open
+      return `<button class="node${locked ? ' locked' : ''}${current ? ' current' : ''}" data-action="open" data-n="${n}" ${locked ? 'disabled' : ''} aria-label="${t('order', { n })}">
+        ${locked ? icon('lock') : `<span>${n}</span><span class="mini">${[1, 2, 3].map((s) => `<i class="${s <= got ? 'on' : ''}"></i>`).join('')}</span>`}</button>`
+    }).join('')
+    const dishes = kitchen.dishes
+      .slice(0, 3)
+      .map((d: DishId) => `<img alt="" src="${thumbs.get(DISHES[d].model) ?? ''}">`)
+      .join('')
+    return `<section class="kitchen" data-kitchen="${kitchen.id}"><div class="kitchen-head"><span class="dishes">${dishes}</span><b>${t(`kitchen.${kitchen.id}`)}</b><span class="count"><i></i>${stars}/${LEVELS_PER_KITCHEN * 3}</span></div><div class="grid">${nodes}</div></section>`
+  }).join('')
+  return `<main class="screen list-screen" data-testid="kitchens-screen">
+    <div class="topbar"><button class="round" data-action="home" aria-label="${t('back')}">${icon('arrowLeft')}</button><div class="spacer"></div>${coinPill(progress.coins)}</div>
+    <div class="heading">${t('kitchens')} · ★ ${totalStars(progress)}</div>
+    <div class="kitchens">${cards}</div>
+  </main>`
+}
+
+export function knivesScreen(progress: Progress, knifeThumbs: Map<string, string>): string {
+  const cards = KNIVES.map((knife) => {
+    const owned = progress.knives.includes(knife.id)
+    const using = progress.knife === knife.id
+    const button = using
+      ? `<button class="btn ghost" disabled>${t('equipped')}</button>`
+      : owned
+        ? `<button class="btn teal" data-action="equip" data-knife="${knife.id}">${t('equip')}</button>`
+        : `<button class="btn primary" data-action="buy" data-knife="${knife.id}" ${progress.coins < knife.price ? 'disabled style="opacity:.55"' : ''}><span class="coin sm"></span>${knife.price}</button>`
+    return `<div class="knife-card" data-testid="knife-${knife.id}"><div class="swatch" style="background:linear-gradient(160deg, ${knife.trail}55, ${knife.handle === '#ffffff' ? '#f6e3c6' : knife.handle + '44'})"><img alt="" src="${knifeThumbs.get(knife.id) ?? ''}"></div><b>${t(`knife.${knife.id}`)}</b>${button}</div>`
+  }).join('')
+  return `<main class="screen list-screen" data-testid="knives-screen">
+    <div class="topbar"><button class="round" data-action="home" aria-label="${t('back')}">${icon('arrowLeft')}</button><div class="spacer"></div>${coinPill(progress.coins)}</div>
+    <div class="heading">${t('knives')}</div>
+    <div class="shop-grid">${cards}</div>
+  </main>`
+}
+
+export function settingsRows(progress: Progress): string {
+  const s = progress.settings
+  const seg = (key: string, value: string, options: [string, string][]) =>
+    `<div class="seg" role="group">${options.map(([v, label]) => `<button data-set="${key}" data-value="${v}" aria-pressed="${value === v}">${label}</button>`).join('')}</div>`
+  const onOff = (key: 'sound' | 'music' | 'shake') => seg(key, s[key] ? 'on' : 'off', [['on', t('on')], ['off', t('off')]])
+  return `<div class="setting">${icon('volume2')} <span style="flex:1">${t('sound')}</span>${onOff('sound')}</div>
+    <div class="setting">${icon('music')} <span style="flex:1">${t('music')}</span>${onOff('music')}</div>
+    <div class="setting">${icon('vibrate')} <span style="flex:1">${t('shake')}</span>${onOff('shake')}</div>
+    <div class="setting"><span style="flex:1">${t('language')}</span>${seg('lang', s.lang, [['auto', t('auto')], ['en', 'EN'], ['cs', 'CS']])}</div>`
+}
+
+export function settingsSheet(progress: Progress): string {
+  return `<div class="sheet-layer" data-layer><div class="sheet" data-testid="settings"><div class="ribbon good">${t('settings')}</div>
+    <button class="round close" data-action="close" aria-label="${t('back')}">${icon('x')}</button>${settingsRows(progress)}</div></div>`
+}
+
+export function pauseSheet(progress: Progress): string {
+  return `<div class="sheet-layer" data-layer><div class="sheet" data-testid="pause-sheet"><div class="ribbon good">${t('pause')}</div>
+    ${settingsRows(progress)}
+    <div class="actions">
+      <button class="btn primary big" data-action="close" data-testid="resume">${icon('play')} ${t('resume')}</button>
+      <div class="split"><button class="btn ghost" data-action="restart">${icon('rotateCcw')} ${t('restart')}</button><button class="btn ghost" data-action="kitchens">${icon('map')} ${t('kitchens')}</button></div>
+      <button class="btn ghost" data-action="home">${icon('house')} ${t('home')}</button>
+    </div></div></div>`
+}
+
+export interface ResultModel {
+  n: number
+  dish: DishId
+  stars: number
+  ruined: boolean
+  coins: number
+  firstClear: boolean
+  hasNext: boolean
+  lines: { model: string; done: number; count: number }[]
+  mistakes: number
+}
+
+export function resultSheet(m: ResultModel, thumbs: Map<string, string>): string {
+  const failed = m.ruined || m.stars === 0
+  const title = m.ruined ? t('ruined') : m.stars === 0 ? t('notEnough') : t('served')
+  const body = m.ruined ? `<p>${t('ruinedBody')}</p>` : m.stars === 0 ? `<p>${t('notEnoughBody')}</p>` : ''
+  const stars = `<div class="stars" aria-label="${m.stars}/3">${[1, 2, 3].map((s) => `<i class="star${s <= m.stars ? ' on' : ''}" style="animation-delay:${250 + s * 160}ms"></i>`).join('')}</div>`
+  const lines = `<div class="result-lines">${m.lines.map((l) => `<div class="line${l.done >= l.count ? ' done' : ''}"><img alt="" src="${thumbs.get(l.model) ?? ''}"><span>${l.done}/${l.count}</span></div>`).join('')}</div>`
+  const reward = m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+${m.coins}</div>${m.firstClear ? `<p>${t('firstClear')}</p>` : ''}` : ''
+  const primary = failed
+    ? `<button class="btn primary big" data-action="retry" data-testid="retry">${icon('rotateCcw')} ${t('retry')}</button>`
+    : m.hasNext
+      ? `<button class="btn primary big" data-action="next" data-testid="next">${t('next')} ${icon('chevronRight')}</button>`
+      : `<button class="btn primary big" data-action="kitchens">${icon('map')} ${t('kitchens')}</button>`
+  return `<div class="sheet-layer" data-layer><div class="sheet" data-testid="result"><div class="ribbon ${failed ? '' : 'good'}">${title}</div>
+    <div class="result-dish"><img alt="${t(`dish.${m.dish}`)}" src="${thumbs.get(DISHES[m.dish].model) ?? ''}" style="${failed ? 'filter:grayscale(.8) brightness(.9)' : ''}"></div>
+    ${stars}${body}${lines}${reward}
+    <div class="actions">${primary}
+      <div class="split"><button class="btn ghost" data-action="${failed ? 'kitchens' : 'retry'}">${failed ? `${icon('map')} ${t('kitchens')}` : `${icon('rotateCcw')} ${t('replay')}`}</button><button class="btn ghost" data-action="home">${icon('house')} ${t('home')}</button></div>
+    </div></div></div>`
+}

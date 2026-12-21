@@ -1,0 +1,417 @@
+// Cut to Order: the browser layer. Fixed-step game loop, input, screens, saving and the portal SDK.
+import { SRGBColorSpace, WebGLRenderer } from 'three'
+import { DISHES, INGREDIENTS } from '../content/food.ts'
+import levelsJson from '../content/levels.json'
+import { Sound } from '../game/feedback/audio.ts'
+import { STEP } from '../game/logic/config.ts'
+import { buyKnife, complete, KNIVES, type KnifeId, type Progress } from '../game/logic/progress.ts'
+import { startRun, step, tap, type Knife, type Level, type RunEvent, type RunState } from '../game/logic/run.ts'
+import { loadAssets, type Assets } from '../game/render3d/assets.ts'
+import { Kitchen } from '../game/render3d/kitchen.ts'
+import { renderThumbs } from '../game/render3d/thumbs.ts'
+import { loadProgress, saveProgress } from '../game/storage/save.ts'
+import { language, setLanguage, t } from '../i18n/index.ts'
+import { createPlatform } from '../platform/index.ts'
+import '../styles/main.css'
+import { Hud } from '../ui/hud.ts'
+import { kitchensScreen, knivesScreen, pauseSheet, resultSheet, settingsSheet, titleScreen } from '../ui/screens.ts'
+
+type Stored = Level & { demo: number[] }
+const LEVELS = levelsJson as unknown as Stored[]
+
+const platform = createPlatform()
+const sound = new Sound()
+const screenEl = document.getElementById('screen')!
+const hudEl = document.getElementById('hud')!
+const canvas = document.getElementById('world') as HTMLCanvasElement
+
+let progress: Progress = loadProgress()
+let assets: Assets
+let kitchen: Kitchen
+let renderer: WebGLRenderer
+let thumbs = new Map<string, string>()
+let knifeThumbs = new Map<string, string>()
+let hud: Hud
+
+type Mode = 'title' | 'play' | 'over' | 'menu'
+let mode: Mode = 'title'
+let run: RunState | null = null
+let previous: Knife | null = null
+let demo: { taps: Set<number>; frame: number } | null = null
+/** Test hook: replays a level's stored taps at their exact steps (screenshots, e2e). */
+let autoplay: { taps: Set<number>; frame: number } | null = null
+let paused = false
+let acc = 0
+let last = 0
+let started = false
+let streak = 0
+
+function persist(): void {
+  saveProgress(progress)
+}
+
+function applyLanguage(): void {
+  setLanguage(progress.settings.lang === 'auto' ? (platform.locale() ?? navigator.language) : progress.settings.lang)
+}
+
+// ---------- Runs ----------
+
+function startLevel(n: number): void {
+  autoplay = null
+  const level = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, n - 1))]
+  run = startRun(level)
+  previous = { ...run.knife }
+  demo = null
+  paused = false
+  started = false
+  streak = 0
+  acc = 0
+  mode = 'play'
+  kitchen.setup(run)
+  screenEl.innerHTML = ''
+  hud.show(run, progress.coins)
+  hud.setHint(level.n <= 2 ? t('tapToFlip') : null)
+}
+
+function startDemo(): void {
+  const level = LEVELS[6]
+  run = startRun(level)
+  previous = { ...run.knife }
+  demo = { taps: new Set(level.demo), frame: 0 }
+  kitchen.setup(run)
+}
+
+function onEvents(events: RunEvent[]): void {
+  if (!run) return
+  const pops = kitchen.react(run, events)
+  if (demo) return
+  for (const p of pops) {
+    const text = p.text === 'perfect' ? t('perfect') : p.text === 'extra' ? t('extra') : t('foreign')
+    hud.pop(p.x, p.y, text, p.kind)
+  }
+  for (const e of events) {
+    if (e.type === 'flip') {
+      sound.flip()
+      if (!started) {
+        started = true
+        platform.gameplayStart()
+      }
+      if (run.level.n <= 2 && run.flips >= 2) hud.setHint(null)
+    } else if (e.type === 'cut') {
+      const texture = INGREDIENTS[e.ingredient].texture
+      if (e.verdict === 'need') {
+        streak = e.perfect ? streak + 1 : 0
+        sound.chop(texture, e.perfect, streak)
+        const line = run.level.ticket.findIndex((l) => l.ingredient === e.ingredient)
+        hud.fly(kitchen.toScreen(e.at.x, e.at.y, 0), INGREDIENTS[e.ingredient].model, line)
+        if (navigator.vibrate && progress.settings.shake) navigator.vibrate(e.perfect ? 18 : 10)
+      } else {
+        streak = 0
+        sound.chop(texture, false, 0)
+        sound.wrong()
+        hud.shakeTicket()
+        if (navigator.vibrate && progress.settings.shake) navigator.vibrate([20, 40, 30])
+      }
+    } else if (e.type === 'lineDone') {
+      sound.tick()
+      // The first time something turns red, say what red means.
+      if (run.level.n <= 6 && run.level.items.some((it, i) => !run!.cut[i] && it.ingredient === e.ingredient)) hud.setHint(t('skipRed'), 'red')
+    } else if (e.type === 'stick') {
+      sound.stick()
+    } else if (e.type === 'bounce') {
+      if (e.metal) sound.clank()
+    } else if (e.type === 'ruined') {
+      sound.ruined()
+      finishRun()
+    } else if (e.type === 'served') {
+      sound.serve(e.stars)
+      finishRun()
+    }
+  }
+  hud.update(run)
+}
+
+function finishRun(): void {
+  if (!run) return
+  mode = 'over'
+  platform.gameplayStop()
+  hud.setHint(null)
+  const done = run
+  const outcome = complete(progress, done.level.n, done.stars, done.perfects, LEVELS.length)
+  progress = outcome.progress
+  persist()
+  if (done.stars >= 3) platform.happytime()
+  setTimeout(
+    () => {
+      if (run !== done) return
+      hud.hide()
+      screenEl.innerHTML = resultSheet(
+        {
+          n: done.level.n,
+          dish: done.level.dish,
+          stars: done.stars,
+          ruined: done.over === 'ruined',
+          coins: outcome.coins,
+          firstClear: outcome.firstClear,
+          hasNext: done.level.n < LEVELS.length,
+          lines: done.level.ticket.map((l, i) => ({ model: INGREDIENTS[l.ingredient].model, done: l.count - done.left[i], count: l.count })),
+          mistakes: done.mistakes,
+        },
+        thumbs,
+      )
+      for (let i = 0; i < Math.min(8, outcome.coins / 5); i++) setTimeout(() => sound.coin(), 500 + i * 60)
+    },
+    done.over === 'ruined' ? 1300 : 1500,
+  )
+}
+
+// ---------- Screens ----------
+
+function showTitle(): void {
+  mode = 'title'
+  paused = false
+  platform.gameplayStop()
+  hud.hide()
+  screenEl.innerHTML = titleScreen(progress)
+  startDemo()
+}
+
+function showKitchens(): void {
+  mode = 'menu'
+  platform.gameplayStop()
+  hud.hide()
+  screenEl.innerHTML = kitchensScreen(progress, thumbs)
+  screenEl.querySelector('.node.current')?.scrollIntoView({ block: 'center' })
+}
+
+function showKnives(): void {
+  mode = 'menu'
+  hud.hide()
+  screenEl.innerHTML = knivesScreen(progress, knifeThumbs)
+}
+
+function pause(): void {
+  if (mode !== 'play' || paused) return
+  paused = true
+  platform.gameplayStop()
+  screenEl.innerHTML = pauseSheet(progress)
+}
+
+function resume(): void {
+  if (!paused) return
+  paused = false
+  screenEl.innerHTML = ''
+  last = performance.now()
+  if (started) platform.gameplayStart()
+}
+
+function refreshSettings(): void {
+  const layer = screenEl.querySelector('[data-layer]')
+  if (!layer) return
+  // Re-draw in the new language: the pause sheet alone, or the title with its settings sheet on top.
+  if (paused) screenEl.innerHTML = pauseSheet(progress)
+  else if (mode === 'title') screenEl.innerHTML = titleScreen(progress) + settingsSheet(progress)
+  else layer.outerHTML = settingsSheet(progress)
+}
+
+async function next(n: number): Promise<void> {
+  await platform.midgame({ started: () => sound.setAdMute(true), ended: () => sound.setAdMute(false) })
+  startLevel(n)
+}
+
+screenEl.addEventListener('click', (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action], [data-set]')
+  if (!target) {
+    // Tapping the dark veil around a sheet closes settings or resumes.
+    if ((event.target as HTMLElement).matches('[data-layer]')) {
+      if (paused) resume()
+      else if (mode !== 'over') screenEl.querySelector('[data-layer]')?.remove()
+    }
+    return
+  }
+  sound.unlock()
+  sound.click()
+  if (target.dataset.set) {
+    const key = target.dataset.set as 'sound' | 'music' | 'shake' | 'lang'
+    const value = target.dataset.value!
+    if (key === 'lang') progress = { ...progress, settings: { ...progress.settings, lang: value as Progress['settings']['lang'] } }
+    else progress = { ...progress, settings: { ...progress.settings, [key]: value === 'on' } }
+    persist()
+    applyLanguage()
+    sound.setEnabled(progress.settings.sound, progress.settings.music)
+    kitchen.shakeScale = progress.settings.shake ? 1 : 0
+    refreshSettings()
+    return
+  }
+  const action = target.dataset.action
+  const current = run?.level.n ?? progress.open
+  switch (action) {
+    case 'play':
+      startLevel(Math.min(progress.open, LEVELS.length))
+      break
+    case 'kitchens':
+      paused = false
+      showKitchens()
+      break
+    case 'knives':
+      showKnives()
+      break
+    case 'settings':
+      screenEl.insertAdjacentHTML('beforeend', settingsSheet(progress))
+      break
+    case 'close':
+      if (paused) resume()
+      else screenEl.querySelector('[data-layer]')?.remove()
+      break
+    case 'home':
+      showTitle()
+      break
+    case 'open':
+      startLevel(Number(target.dataset.n))
+      break
+    case 'restart':
+    case 'retry':
+      startLevel(current)
+      break
+    case 'next':
+      void next(current + 1)
+      break
+    case 'buy': {
+      const bought = buyKnife(progress, target.dataset.knife as KnifeId)
+      if (bought) {
+        progress = bought
+        persist()
+        kitchen.setKnife(KNIVES.find((k) => k.id === progress.knife)!)
+        for (let i = 0; i < 6; i++) sound.coin(i)
+      }
+      showKnives()
+      break
+    }
+    case 'equip':
+      progress = { ...progress, knife: target.dataset.knife as KnifeId }
+      persist()
+      kitchen.setKnife(KNIVES.find((k) => k.id === progress.knife)!)
+      showKnives()
+      break
+  }
+})
+
+// ---------- Input ----------
+
+function playerTap(): void {
+  sound.unlock()
+  if (mode !== 'play' || paused || !run) return
+  tap(run)
+}
+
+document.getElementById('stage')!.addEventListener('pointerdown', (event) => {
+  if (event.button !== undefined && event.button > 0) return
+  playerTap()
+})
+for (const type of ['touchend', 'click'] as const) document.addEventListener(type, () => sound.unlock(), { capture: true })
+addEventListener('keydown', (event) => {
+  if (event.code === 'Space' || event.code === 'Enter' || event.code === 'ArrowUp') {
+    if (mode === 'play' && !paused) {
+      event.preventDefault()
+      if (!event.repeat) playerTap()
+    }
+  } else if (event.code === 'KeyP') {
+    if (paused) resume()
+    else pause()
+  }
+})
+addEventListener('contextmenu', (e) => e.preventDefault())
+addEventListener('touchmove', (e) => (e.target as HTMLElement).closest('.list-screen, .sheet') || e.preventDefault(), { passive: false })
+addEventListener('resize', resize)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && mode === 'play') pause()
+})
+
+function resize(): void {
+  const w = innerWidth
+  const h = innerHeight
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  renderer.setSize(w, h, false)
+  kitchen.resize(w, h)
+}
+
+// ---------- Loop ----------
+
+function lerpKnife(a: Knife, b: Knife, k: number): Knife {
+  return { ...b, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: a.angle + (b.angle - a.angle) * k }
+}
+
+function frame(now: number): void {
+  requestAnimationFrame(frame)
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  if (!run) return
+  if (!paused) {
+    acc += dt
+    while (acc >= STEP) {
+      acc -= STEP
+      previous = { ...run.knife }
+      if (demo) {
+        if (demo.taps.has(demo.frame)) tap(run)
+        demo.frame++
+        const events = step(run)
+        onEvents(events)
+        if (run.over && demo.frame > 0) {
+          demo.frame = -90
+        }
+        if (demo.frame === -1) startDemo()
+      } else {
+        if (autoplay && mode === 'play') {
+          if (autoplay.taps.has(autoplay.frame)) tap(run)
+          autoplay.frame++
+        }
+        onEvents(step(run))
+      }
+    }
+  }
+  kitchen.render(run, previous ? lerpKnife(previous, run.knife, paused ? 1 : acc / STEP) : run.knife, paused ? 0 : dt)
+}
+
+// ---------- Boot ----------
+
+async function boot(): Promise<void> {
+  screenEl.innerHTML = `<div class="loading"><div><div class="spin"></div>${t('loading')}</div></div>`
+  await platform.init()
+  applyLanguage()
+  screenEl.querySelector('.loading > div')!.lastChild!.textContent = t('loading')
+  sound.setEnabled(progress.settings.sound, progress.settings.music)
+  sound.setPortalMute(platform.forcedMute())
+  platform.onForcedMuteChange((m) => sound.setPortalMute(m))
+  platform.loadingStart()
+  renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  renderer.outputColorSpace = SRGBColorSpace
+  assets = await loadAssets()
+  const names = [...new Set([...Object.values(INGREDIENTS).map((i) => i.model), ...Object.values(DISHES).map((d) => d.model)])]
+  thumbs = renderThumbs(assets, names, 112)
+  knifeThumbs = new Map(KNIVES.map((k) => [k.id, renderThumbs(assets, [k.model], 160).get(k.model) ?? '']))
+  kitchen = new Kitchen(renderer, assets)
+  kitchen.shakeScale = progress.settings.shake ? 1 : 0
+  kitchen.setKnife(KNIVES.find((k) => k.id === progress.knife)!)
+  hud = new Hud(hudEl, thumbs, pause)
+  resize()
+  showTitle()
+  platform.loadingStop()
+  last = performance.now()
+  requestAnimationFrame(frame)
+  void language
+}
+
+void boot()
+
+if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) {
+  ;(window as unknown as { cut: unknown }).cut = {
+    state: () => (run ? { mode, n: run.level.n, over: run.over, stars: run.stars, left: run.left, mistakes: run.mistakes, knife: run.knife, flips: run.flips, demo: !!demo } : null),
+    level: (n: number) => LEVELS[n - 1],
+    start: (n: number) => startLevel(n),
+    autoplay: (n: number) => {
+      startLevel(n)
+      autoplay = { taps: new Set(LEVELS[n - 1].demo), frame: 0 }
+    },
+    progress: () => progress,
+  }
+}

@@ -1,0 +1,11 @@
+<!doctype html><html><body><script type="module">
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import * as THREE from 'three'
+const l = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const g = await l.loadAsync('/game-models/food.glb')
+const out = {}
+for (const c of g.scene.children) { const b = new THREE.Box3().setFromObject(c); out[c.name] = [b.min.toArray().map(v=>+v.toFixed(3)), b.max.toArray().map(v=>+v.toFixed(3))] }
+const ch = await l.loadAsync('/game-models/chef.glb'); const b = new THREE.Box3().setFromObject(ch.scene); out.chef = [b.min.toArray(), b.max.toArray()]
+window.out = out; document.title = 'done'
+</script></body></html>
