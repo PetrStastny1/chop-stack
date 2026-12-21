@@ -41,8 +41,7 @@
   "starsToOpen": "{n} ★ to open",
   "kitchen.stand": "Street Stand",
   "kitchen.pizzeria": "Pizzeria",
-  "kitchen.bistro": "Bistro",
-  "kitchen.grill": "Grill House",
+  "kitchen.grill": "Grill Bar",
   "kitchen.fruitbar": "Fruit Bar",
   "kitchen.grand": "Grand Kitchen",
   "dish.burger": "Burger",
@@ -65,5 +64,17 @@
   "coinsEarned": "+{n} coins",
   "firstClear": "First serve bonus",
   "hintCount": "Count yourself now: extra food has no red X",
-  "hintRead": "Read the ticket: nothing is marked any more"
+  "hintRead": "Read the ticket: nothing is marked any more",
+  "kitchen.sushi": "Sushi Bar",
+  "dish.maki": "Maki roll",
+  "dish.nigiri": "Nigiri",
+  "dish.ramen": "Ramen",
+  "dish.grillplate": "Grill plate",
+  "knife.butter": "Butter knife",
+  "knife.spatula": "Spatula",
+  "knife.cake": "Cake server",
+  "knife.pizza": "Pizza wheel",
+  "knife.fork": "Big fork",
+  "knife.cheese": "Cheese slicer",
+  "coinBonus": "+{n} % coins"
 }

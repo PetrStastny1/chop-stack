@@ -3,7 +3,7 @@
 export type IngredientId =
   | 'tomato' | 'onion' | 'carrot' | 'cabbage' | 'broccoli' | 'paprika' | 'mushroom' | 'cheese' | 'bread' | 'baguette'
   | 'patty' | 'sausage' | 'steak' | 'fish' | 'eggplant' | 'lemon' | 'apple' | 'pear' | 'avocado' | 'corn' | 'leek'
-  | 'radish' | 'orange' | 'strawberry' | 'banana' | 'pineapple' | 'watermelon' | 'coconut' | 'egg' | 'beet'
+  | 'radish' | 'orange' | 'strawberry' | 'banana' | 'pineapple' | 'watermelon' | 'coconut' | 'egg' | 'beet' | 'rice' | 'ribs'
 
 export type Texture = 'crisp' | 'soft' | 'meat' | 'bread' | 'juicy'
 
@@ -51,10 +51,12 @@ export const INGREDIENTS: Record<IngredientId, Ingredient> = {
   watermelon: I('watermelon', 'watermelon', 0.8, 0.84, '#ff5d6c', 'juicy'),
   coconut: I('coconut', 'coconut', 0.6, 0.6, '#ffffff', 'crisp'),
   egg: I('egg', 'egg', 0.4, 0.57, '#fff8e8', 'soft'),
+  rice: I('rice', 'rice-ball', 0.5, 0.58, '#ffffff', 'soft'),
+  ribs: I('ribs', 'meat-ribs', 0.84, 0.2, '#c86a4a', 'meat'),
   beet: I('beet', 'beet', 0.36, 0.97, '#c0306a', 'crisp'),
 }
 
-export type DishId = 'burger' | 'hotdog' | 'sandwich' | 'pizza' | 'salad' | 'soup' | 'skewer' | 'taco' | 'fruitsalad'
+export type DishId = 'burger' | 'hotdog' | 'sandwich' | 'pizza' | 'salad' | 'soup' | 'skewer' | 'taco' | 'fruitsalad' | 'maki' | 'nigiri' | 'ramen' | 'grillplate'
 
 export interface Dish {
   id: DishId
@@ -75,10 +77,14 @@ export const DISHES: Record<DishId, Dish> = {
   soup: { id: 'soup', model: 'bowl-soup', uses: ['carrot', 'onion', 'leek', 'mushroom', 'beet', 'steak'], foreign: ['strawberry', 'lemon', 'banana', 'cheese'] },
   skewer: { id: 'skewer', model: 'skewer-vegetables', uses: ['steak', 'paprika', 'onion', 'mushroom', 'corn'], foreign: ['apple', 'fish', 'watermelon', 'bread'] },
   taco: { id: 'taco', model: 'taco', uses: ['steak', 'tomato', 'cabbage', 'cheese', 'avocado', 'onion'], foreign: ['pear', 'eggplant', 'coconut', 'strawberry'] },
+  maki: { id: 'maki', model: 'maki-salmon', uses: ['rice', 'fish', 'avocado', 'leek', 'egg'], foreign: ['cheese', 'bread', 'sausage', 'banana'] },
+  nigiri: { id: 'nigiri', model: 'sushi-salmon', uses: ['rice', 'fish', 'egg', 'lemon', 'avocado'], foreign: ['patty', 'corn', 'strawberry', 'bread'] },
+  ramen: { id: 'ramen', model: 'bowl-broth', uses: ['egg', 'leek', 'mushroom', 'steak', 'onion', 'carrot'], foreign: ['banana', 'cheese', 'apple', 'baguette'] },
+  grillplate: { id: 'grillplate', model: 'meat-cooked', uses: ['ribs', 'steak', 'corn', 'paprika', 'onion', 'sausage'], foreign: ['strawberry', 'banana', 'fish', 'egg'] },
   fruitsalad: { id: 'fruitsalad', model: 'sundae', uses: ['apple', 'pear', 'orange', 'strawberry', 'banana', 'pineapple'], foreign: ['onion', 'broccoli', 'fish', 'leek'] },
 }
 
-export type KitchenId = 'stand' | 'pizzeria' | 'bistro' | 'grill' | 'fruitbar' | 'grand'
+export type KitchenId = 'stand' | 'pizzeria' | 'sushi' | 'grill' | 'fruitbar' | 'grand'
 
 export interface Kitchen {
   id: KitchenId
@@ -89,10 +95,10 @@ export interface Kitchen {
 export const KITCHENS: readonly Kitchen[] = [
   { id: 'stand', dishes: ['burger', 'hotdog', 'sandwich'] },
   { id: 'pizzeria', dishes: ['pizza', 'salad', 'sandwich'] },
-  { id: 'bistro', dishes: ['soup', 'salad', 'burger'] },
-  { id: 'grill', dishes: ['skewer', 'taco', 'hotdog'] },
+  { id: 'sushi', dishes: ['maki', 'nigiri', 'ramen'] },
+  { id: 'grill', dishes: ['grillplate', 'skewer', 'taco', 'hotdog'] },
   { id: 'fruitbar', dishes: ['fruitsalad', 'salad', 'pizza'] },
-  { id: 'grand', dishes: ['burger', 'pizza', 'soup', 'skewer', 'taco', 'fruitsalad'] },
+  { id: 'grand', dishes: ['burger', 'pizza', 'soup', 'maki', 'grillplate', 'taco', 'fruitsalad'] },
 ]
 
 export const LEVELS_PER_KITCHEN = 20

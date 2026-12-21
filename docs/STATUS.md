@@ -1,5 +1,8 @@
 # Status – Cut to Order
 
+## v0.3 (2026-12-21): kitchens and knives
+- Faint swoosh; 12 knives with coin bonuses; six kitchens with their own look (sushi bar and grill bar new, with maki, nigiri, ramen and grill plate); chef's hat follows his head. Levels rebuilt (docs/LEVELS.txt: rough human 3 stars 65/48/37/30/17/21 %, 0 stars ≤ 4 %). Checks: lint, typecheck, 20 unit, 5 e2e, build.
+
 ## v0.2 (2026-12-21): critic 1 fixes, Petr's knife and effects
 - Petr played v0.1: "není to špatné", knife upside down, wants effects. Critic 1 (`/home/claude/research/cut-to-order-kritika-1.md`): upravit; no real decision, too hard for a human hand, small on phones.
 - Done: knife edge down; swoosh, juice, splats, slash flash, sparkles and hit-stop on perfect, red puff and flash on wrong food, dust, confetti and steam; kitchen 1 marks all not-to-cut food, kitchen 2 only foreign, kitchens 3–6 nothing (hints at orders 21 and 41); every flip lands tip first (auto spin); room after items to skip; levels picked for a rough human (docs/LEVELS.txt: 3 stars 65/48/39/30/17/18 %, 0 stars ≤ 2 % per kitchen); gentler stars; closer phone camera, bigger ticket pictures, compact result on a phone on its side; double tap taught by the red-X hint.

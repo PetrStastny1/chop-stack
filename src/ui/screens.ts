@@ -57,7 +57,8 @@ export function knivesScreen(progress: Progress, knifeThumbs: Map<string, string
       : owned
         ? `<button class="btn teal" data-action="equip" data-knife="${knife.id}">${t('equip')}</button>`
         : `<button class="btn primary" data-action="buy" data-knife="${knife.id}" ${progress.coins < knife.price ? 'disabled style="opacity:.55"' : ''}><span class="coin sm"></span>${knife.price}</button>`
-    return `<div class="knife-card" data-testid="knife-${knife.id}"><div class="swatch" style="background:linear-gradient(160deg, ${knife.trail}55, ${knife.handle === '#ffffff' ? '#f6e3c6' : knife.handle + '44'})"><img alt="" src="${knifeThumbs.get(knife.id) ?? ''}"></div><b>${t(`knife.${knife.id}`)}</b>${button}</div>`
+    const perk = knife.bonus ? `<span class="perk">${t('coinBonus', { n: knife.bonus })}</span>` : ''
+    return `<div class="knife-card" data-testid="knife-${knife.id}"><div class="swatch" style="background:linear-gradient(160deg, ${knife.trail}66, #f6e3c6)"><img alt="" src="${knifeThumbs.get(knife.id) ?? ''}" style="filter: drop-shadow(0 6px 6px rgba(0,0,0,.2))"></div><b>${t(`knife.${knife.id}`)}</b>${perk}${button}</div>`
   }).join('')
   return `<main class="screen list-screen" data-testid="knives-screen">
     <div class="topbar"><button class="round" data-action="home" aria-label="${t('back')}">${icon('arrowLeft')}</button><div class="spacer"></div>${coinPill(progress.coins)}</div>

@@ -106,19 +106,20 @@ export class Effects {
     } else {
       this.history.unshift({ tip: tip.clone(), inner: inner.clone(), t: this.clock })
       // A short tail in time (not in frames), so a slow device does not draw a huge wedge.
-      while (this.history.length > TRAIL || (this.history.length > 2 && this.clock - this.history[this.history.length - 1].t > 0.09)) this.history.pop()
+      while (this.history.length > TRAIL || (this.history.length > 2 && this.clock - this.history[this.history.length - 1].t > 0.06)) this.history.pop()
     }
     const n = this.history.length
     for (let i = 0; i < TRAIL; i++) {
       const h = this.history[Math.min(i, n - 1)]
       const k = n > 1 ? 1 - i / (TRAIL - 1) : 0
-      const fade = i < n ? k * k * 0.6 : 0
+      // Just a hint of motion: faint at the tip, nothing inside the blade.
+      const fade = i < n ? k * k * 0.22 : 0
       for (const [j, p] of [h?.tip, h?.inner].entries()) {
         const o = (i * 2 + j) * 3
         this.swooshPos[o] = p?.x ?? 0
         this.swooshPos[o + 1] = p?.y ?? 0
         this.swooshPos[o + 2] = (p?.z ?? 0) + 0.02
-        const a = j === 0 ? fade : fade * 0.15
+        const a = j === 0 ? fade : 0
         this.swooshAlpha[o] = this.swooshColour.r * a
         this.swooshAlpha[o + 1] = this.swooshColour.g * a
         this.swooshAlpha[o + 2] = this.swooshColour.b * a

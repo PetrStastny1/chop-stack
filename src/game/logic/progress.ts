@@ -1,25 +1,33 @@
 // Coins, stars, unlocked orders and knives. Pure: the storage layer reads and writes it as JSON.
 import { COINS } from './config.ts'
 
-export type KnifeId = 'chef' | 'cleaver' | 'mint' | 'ruby' | 'gold' | 'night'
+export type KnifeId =
+  | 'chef' | 'cleaver' | 'butter' | 'spatula' | 'mint' | 'cake' | 'pizza' | 'ruby' | 'fork' | 'cheese' | 'gold' | 'night'
 
 export interface KnifeLook {
   id: KnifeId
   price: number
-  /** Kenney model and the tint of blade and handle. */
-  model: 'cooking-knife' | 'cooking-knife-chopping'
+  /** Kenney model, its tint, and the colour of the swoosh. */
+  model: 'cooking-knife' | 'cooking-knife-chopping' | 'utensil-knife' | 'cooking-spatula' | 'cake-slicer' | 'pizza-cutter' | 'cooking-fork' | 'cheese-slicer'
   blade: string
-  handle: string
   trail: string
+  /** Extra coins for every served dish, in per cent: the reason to save up for the dearer knives. */
+  bonus: number
 }
 
 export const KNIVES: readonly KnifeLook[] = [
-  { id: 'chef', price: 0, model: 'cooking-knife', blade: '#ffffff', handle: '#ffffff', trail: '#ffffff' },
-  { id: 'cleaver', price: 150, model: 'cooking-knife-chopping', blade: '#ffffff', handle: '#ffffff', trail: '#fff3c4' },
-  { id: 'mint', price: 300, model: 'cooking-knife', blade: '#d8fff0', handle: '#4fd1a5', trail: '#8ff5cf' },
-  { id: 'ruby', price: 550, model: 'cooking-knife', blade: '#ffe0e4', handle: '#d8344a', trail: '#ff7a8a' },
-  { id: 'gold', price: 900, model: 'cooking-knife-chopping', blade: '#ffe9a6', handle: '#7a4b1e', trail: '#ffd34d' },
-  { id: 'night', price: 1400, model: 'cooking-knife', blade: '#8fa2c8', handle: '#20283c', trail: '#8fb4ff' },
+  { id: 'chef', price: 0, model: 'cooking-knife', blade: '#ffffff', trail: '#ffffff', bonus: 0 },
+  { id: 'cleaver', price: 150, model: 'cooking-knife-chopping', blade: '#ffffff', trail: '#fff3c4', bonus: 5 },
+  { id: 'butter', price: 250, model: 'utensil-knife', blade: '#ffffff', trail: '#fff8e0', bonus: 5 },
+  { id: 'spatula', price: 350, model: 'cooking-spatula', blade: '#ffffff', trail: '#ffe0b0', bonus: 10 },
+  { id: 'mint', price: 450, model: 'cooking-knife', blade: '#b8ffe0', trail: '#8ff5cf', bonus: 10 },
+  { id: 'cake', price: 600, model: 'cake-slicer', blade: '#ffe0f0', trail: '#ffb3d9', bonus: 15 },
+  { id: 'pizza', price: 800, model: 'pizza-cutter', blade: '#ffffff', trail: '#ffcf8a', bonus: 15 },
+  { id: 'ruby', price: 1000, model: 'cooking-knife-chopping', blade: '#ff9aa8', trail: '#ff7a8a', bonus: 20 },
+  { id: 'fork', price: 1250, model: 'cooking-fork', blade: '#ffffff', trail: '#d0e8ff', bonus: 20 },
+  { id: 'cheese', price: 1500, model: 'cheese-slicer', blade: '#fff1a8', trail: '#ffe066', bonus: 25 },
+  { id: 'gold', price: 2000, model: 'cooking-knife', blade: '#ffd34d', trail: '#ffd34d', bonus: 30 },
+  { id: 'night', price: 2600, model: 'cooking-knife-chopping', blade: '#7f92c0', trail: '#8fb4ff', bonus: 40 },
 ]
 
 export interface Settings {
@@ -54,10 +62,12 @@ export interface Outcome {
 
 /** Applies a finished order. Any served dish with at least one star opens the next order. */
 export function complete(progress: Progress, n: number, stars: number, perfects: number, total: number): Outcome {
+  const bonus = KNIVES.find((k) => k.id === progress.knife)?.bonus ?? 0
   const id = `o${n}`
   const before = progress.stars[id] ?? 0
   const firstClear = stars > 0 && before === 0
-  const coins = stars > 0 ? stars * COINS.perStar + perfects * COINS.perfect + (firstClear ? COINS.firstClear : 0) : 0
+  const base = stars > 0 ? stars * COINS.perStar + perfects * COINS.perfect + (firstClear ? COINS.firstClear : 0) : 0
+  const coins = Math.round(base * (1 + bonus / 100))
   const next: Progress = {
     ...progress,
     coins: progress.coins + coins,

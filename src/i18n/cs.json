@@ -41,8 +41,7 @@
   "starsToOpen": "Otevře se za {n} ★",
   "kitchen.stand": "Pouliční stánek",
   "kitchen.pizzeria": "Pizzerie",
-  "kitchen.bistro": "Bistro",
-  "kitchen.grill": "Gril",
+  "kitchen.grill": "Grill bar",
   "kitchen.fruitbar": "Ovocný bar",
   "kitchen.grand": "Velká kuchyně",
   "dish.burger": "Burger",
@@ -65,5 +64,17 @@
   "coinsEarned": "+{n} mincí",
   "firstClear": "Bonus za první podání",
   "hintCount": "Teď počítej sám: co je navíc, už nemá křížek",
-  "hintRead": "Čti lístek: nic už není označené"
+  "hintRead": "Čti lístek: nic už není označené",
+  "kitchen.sushi": "Sushi bar",
+  "dish.maki": "Maki",
+  "dish.nigiri": "Nigiri",
+  "dish.ramen": "Ramen",
+  "dish.grillplate": "Grilovaný talíř",
+  "knife.butter": "Nůž na máslo",
+  "knife.spatula": "Obracečka",
+  "knife.cake": "Dortová lopatka",
+  "knife.pizza": "Kolečko na pizzu",
+  "knife.fork": "Velká vidlička",
+  "knife.cheese": "Kráječ sýra",
+  "coinBonus": "+{n} % mincí"
 }

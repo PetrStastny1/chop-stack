@@ -406,8 +406,12 @@ async function boot(): Promise<void> {
   renderer.outputColorSpace = SRGBColorSpace
   assets = await loadAssets()
   const names = [...new Set([...Object.values(INGREDIENTS).map((i) => i.model), ...Object.values(DISHES).map((d) => d.model)])]
-  thumbs = renderThumbs(assets, names, 112)
-  knifeThumbs = new Map(KNIVES.map((k) => [k.id, renderThumbs(assets, [k.model], 160).get(k.model) ?? '']))
+  const pictures = renderThumbs(assets, [
+    ...names.map((model) => ({ key: model, model })),
+    ...KNIVES.map((k) => ({ key: `knife:${k.id}`, model: k.model, tint: k.blade, size: 140 })),
+  ])
+  thumbs = pictures
+  knifeThumbs = new Map(KNIVES.map((k) => [k.id, pictures.get(`knife:${k.id}`) ?? '']))
   kitchen = new Kitchen(renderer, assets)
   kitchen.shakeScale = progress.settings.shake ? 1 : 0
   kitchen.setKnife(KNIVES.find((k) => k.id === progress.knife)!)

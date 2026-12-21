@@ -131,7 +131,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .knife-card { background: var(--paper); border-radius: var(--radius-l); box-shadow: var(--shadow-soft); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .knife-card .swatch { width: 100%; aspect-ratio: 1.6; border-radius: 16px; display: grid; place-items: center; }
 .knife-card .swatch img { width: 86%; transform: rotate(-28deg); filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.2)); }
-.knife-card b { font-weight: var(--w-display); }
+.knife-card b { font-weight: var(--w-display); text-align: center; }
+.knife-card .perk { margin-top: -6px; padding: 2px 8px; border-radius: 10px; background: #dff3e2; color: var(--basil-edge); font-size: var(--text-xs); font-weight: var(--w-bold); }
 .knife-card .btn { width: 100%; min-height: 44px; font-size: var(--text-s); }
 
 .loading { position: fixed; inset: 0; display: grid; place-items: center; background: #f4e6d0; font-weight: var(--w-bold); color: var(--ink-soft); }
