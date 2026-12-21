@@ -1,7 +1,7 @@
 // Versioned save in localStorage (the CrazyGames build gets it backed up by the portal).
 import { readProgress, type Progress } from '../logic/progress.ts'
 
-const KEY = 'cut-to-order.save.v1'
+const KEY = 'chop-stack.save.v1'
 
 export function loadProgress(): Progress {
   try {

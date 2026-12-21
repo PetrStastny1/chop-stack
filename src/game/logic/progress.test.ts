@@ -4,14 +4,14 @@ import { buyKnife, complete, completeDaily, dailyIndex, dailyStreak, freshProgre
 
 test('a served order pays coins, keeps the best stars and opens the next; a failed one opens nothing', () => {
   const p0 = freshProgress()
-  const a = complete(p0, 1, 2, 1, 120)
+  const a = complete(p0, 1, 2, 40, 3, 120)
   assert.equal(a.firstClear, true)
   assert.equal(a.progress.open, 2)
-  assert.equal(a.coins, 2 * 10 + 2 + 15)
-  const b = complete(a.progress, 1, 1, 0, 120)
+  assert.equal(a.coins, (40 * 3) / 4 + 15)
+  const b = complete(a.progress, 1, 1, 10, 1, 120)
   assert.equal(b.progress.stars.o1, 2)
   assert.equal(b.firstClear, false)
-  const c = complete(b.progress, 2, 0, 0, 120)
+  const c = complete(b.progress, 2, 0, 30, 5, 120)
   assert.equal(c.coins, 0)
   assert.equal(c.progress.open, 2)
 })

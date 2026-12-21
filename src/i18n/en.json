@@ -1,6 +1,6 @@
 {
-  "title": "Cut to Order",
-  "tagline": "Flip the knife. Cut only what the ticket asks for.",
+  "title": "Chop Stack",
+  "tagline": "Flip the knife. Slice the stacks. Land on ×10.",
   "play": "Play",
   "continue": "Order {n}",
   "kitchens": "Orders",
@@ -93,5 +93,16 @@
   "dailyHint": "Daily special: a new dish every day.",
   "sharpBonus": "Perfect cut +{n}%",
   "starterKnife": "Trusty starter",
-  "doubleCoins": "Double coins (ad)"
+  "doubleCoins": "Double coins (ad)",
+  "hintSink": "Mind the sink! Tap again in the air to jump it.",
+  "hintPan": "Steel pan: tap again in the air to jump over it.",
+  "clang": "Clang!",
+  "combo": "Combo",
+  "fell": "Into the sink!",
+  "fellBody": "The knife went down the drain. Try again — tap twice to jump the sink.",
+  "perfectOrder": "Clean cut!",
+  "sliced": "Sliced",
+  "points": "Points",
+  "board": "Board",
+  "bestCombo": "Best combo: {n} flips in a row"
 }

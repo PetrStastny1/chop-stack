@@ -1,6 +1,6 @@
-// A search over tap timings: proves a level can be served with three stars and rates how tight it is.
-import { MISTAKES_TO_RUIN } from './config.ts'
-import { startRun, step, tap, type Level, type RunState } from './run.ts'
+// A search over tap timings: proves a level can be finished with three stars and rates how tight it is.
+import { STARS_AT } from './config.ts'
+import { sliceable, startRun, step, tap, type Level, type RunState } from './run.ts'
 
 /** A move from a stuck knife: tap now, then maybe tap again after `again` steps while in the air. */
 export interface Move {
@@ -10,7 +10,7 @@ export interface Move {
 const AGAIN = [null, 3, 6, 9, 12, 16, 20, 24, 28, 32] as const
 
 function clone(s: RunState): RunState {
-  return { ...s, knife: { ...s.knife }, cut: [...s.cut], left: [...s.left] }
+  return { ...s, knife: { ...s.knife }, cut: [...s.cut] }
 }
 
 /** Plays one move: returns the state once the knife is stuck again or the order is over. */
@@ -30,45 +30,41 @@ export interface Solution {
   moves: Move[]
   /** Steps where the player taps, from the start: what the e2e and the demo replay. */
   taps: number[]
-  mistakes: number
-  missing: number
-  /** How many distinct first moves still lead to three stars: low = tight timing. */
+  /** How many distinct first moves keep the run alive: low = tight timing. */
   width: number
 }
 
 /** Breadth-first over moves, keeping the best state per landing spot. Null when no three-star run exists. */
-export function solve(level: Level, maxDepth = 40): Solution | null {
+export function solve(level: Level, maxDepth = 60): Solution | null {
   interface Node {
     s: RunState
     moves: Move[]
   }
+  const need = Math.ceil(sliceable(level) * STARS_AT[2])
   let frontier: Node[] = [{ s: startRun(level), moves: [] }]
-  const total = level.ticket.reduce((a, l) => a + l.count, 0)
   for (let depth = 0; depth < maxDepth && frontier.length; depth++) {
     const next = new Map<string, Node>()
     for (const node of frontier) {
       for (const again of AGAIN) {
         const move = { again }
         const s = play(node.s, move)
-        if (s.over === 'ruined' || s.mistakes > 0) continue
+        if (s.over === 'fell') continue
         if (s.over === 'served') {
-          if (s.left.every((n) => n === 0)) return finishSolution(level, [...node.moves, move], total)
+          if (s.slices >= need) return finishSolution(level, [...node.moves, move])
           continue
         }
         if (s.knife.mode !== 'stuck') continue
-        const key = `${Math.round(s.knife.x * 20)}|${s.cut.map((c) => (c ? 1 : 0)).join('')}`
+        const key = `${Math.round(s.knife.x * 20)}|${Math.round(s.knife.y * 20)}|${s.slices}`
         if (!next.has(key)) next.set(key, { s, moves: [...node.moves, move] })
       }
     }
-    // Keep the most promising: furthest cut progress first, then furthest along.
-    frontier = [...next.values()]
-      .sort((a, b) => b.s.left.reduce((x, y) => x - y, total) - a.s.left.reduce((x, y) => x - y, total) || b.s.knife.x - a.s.knife.x)
-      .slice(0, 160)
+    // Keep the most promising: most cut first, then furthest along.
+    frontier = [...next.values()].sort((a, b) => b.s.slices - a.s.slices || b.s.knife.x - a.s.knife.x).slice(0, 160)
   }
   return null
 }
 
-function finishSolution(level: Level, moves: Move[], total: number): Solution {
+function finishSolution(level: Level, moves: Move[]): Solution {
   const taps: number[] = []
   let s = startRun(level)
   let at = 0
@@ -81,12 +77,8 @@ function finishSolution(level: Level, moves: Move[], total: number): Solution {
   }
   let width = 0
   const first = startRun(level)
-  for (const again of AGAIN) {
-    const s1 = play(first, { again })
-    if (!s1.over && s1.mistakes === 0) width++
-  }
-  void total
-  return { moves, taps, mistakes: 0, missing: 0, width }
+  for (const again of AGAIN) if (play(first, { again }).over !== 'fell') width++
+  return { moves, taps, width }
 }
 
 /** Replays taps at the given steps; the e2e and tests use it to check a solution end to end. */
@@ -100,12 +92,10 @@ export function replay(level: Level, taps: readonly number[], limit = 6000): Run
   return s
 }
 
-export const RUIN = MISTAKES_TO_RUIN
-
 /**
  * A rough human playing the bot's plan: after each landing he taps a little later (reaction, 0–10 steps), and his
  * taps in the air are a few steps early or late (±jitter; 1 step = 1/60 s). Returns how often the dish still gets
- * three stars and how often none. Deterministic for a given seed.
+ * three stars and how often the knife goes down the sink. Deterministic for a given seed.
  */
 export function humanRates(level: Level, moves: readonly Move[], trials = 40, jitter = 4, seed = 1): { three: number; zero: number } {
   let state = seed >>> 0

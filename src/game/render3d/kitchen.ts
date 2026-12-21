@@ -3,7 +3,6 @@
 import {
   AnimationAction,
   AnimationMixer,
-  BackSide,
   BoxGeometry,
   CylinderGeometry,
   CanvasTexture,
@@ -17,7 +16,6 @@ import {
   LoopOnce,
   LoopRepeat,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   NeutralToneMapping,
@@ -29,22 +27,21 @@ import {
   RepeatWrapping,
   Scene,
   SphereGeometry,
-  Sprite,
-  SpriteMaterial,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
   type Material,
 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { DISHES, INGREDIENTS, type IngredientId } from '../../content/food.ts'
+import { INGREDIENTS, SLABS } from '../../content/food.ts'
 import { createRng } from '../logic/rng.ts'
-import { KNIFE } from '../logic/config.ts'
-import { wanted, type Knife, type RunEvent, type RunState } from '../logic/run.ts'
+import { BOARD_WIDTH, KNIFE } from '../logic/config.ts'
+import type { Knife, Level, Placed, RunEvent, RunState } from '../logic/run.ts'
 import type { KnifeLook } from '../logic/progress.ts'
-import { ownMaterials, type Assets } from './assets.ts'
+import type { Assets } from './assets.ts'
 import { Effects } from './effects.ts'
 import { knifeObject } from './knifeModel.ts'
+import { slabMesh } from './slabs.ts'
 import { THEMES, type Theme } from './themes.ts'
 
 const BOARD_FRONT = 0.62
@@ -54,20 +51,20 @@ const CHEF_Z = -1.62
 const CHEF_FLOOR = -1.0
 /** From the head bone (base of the skull) up to where the chef's hat sits. */
 const HAT_LIFT = 0.22
-/** Height of the chopping block at the end of the counter. */
-const BLOCK_HEIGHT = 0.55
+/** Where the row of boards ends (the backstop). */
+const finishEnd = (level: Level) => level.finishX + level.boards.length * BOARD_WIDTH
 const WALL_Z = -2.4
 
 interface ItemView {
   root: Group
-  materials: MeshStandardMaterial[]
-  outline: Group
-  /** A red "don't cut" badge floating above it. */
-  sign: Sprite
-  ingredient?: IngredientId
-  look: 'need' | 'extra' | 'foreign' | 'pan'
+  kind: Placed['kind']
+  /** Colour of the flesh: the cut face and the juice. */
+  inside: string
   bob: number
 }
+
+/** Board colours from ×1 to ×10: plain wood warming to gold. */
+const BOARD_COLOURS = ['#e2b07a', '#e9a35a', '#f08f3c', '#f2702e', '#ffc531']
 
 interface Piece {
   root: Group
@@ -107,27 +104,24 @@ function woodTexture(): CanvasTexture {
   return t
 }
 
-function noTexture(): CanvasTexture {
+/** A board's number painted on its top: ×1 … ×10. */
+function boardLabel(text: string, colour: string): CanvasTexture {
   const c = document.createElement('canvas')
-  c.width = c.height = 128
+  c.width = 256
+  c.height = 256
   const g = c.getContext('2d')!
+  g.fillStyle = colour
+  g.fillRect(0, 0, 256, 256)
+  g.fillStyle = 'rgba(255,255,255,0.18)'
+  for (let y = 8; y < 256; y += 22) g.fillRect(0, y, 256, 3)
+  g.font = '900 120px system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.lineWidth = 14
+  g.strokeStyle = 'rgba(59, 42, 32, 0.85)'
+  g.strokeText(text, 128, 134)
   g.fillStyle = '#ffffff'
-  g.beginPath()
-  g.arc(64, 64, 60, 0, Math.PI * 2)
-  g.fill()
-  g.fillStyle = '#e23b30'
-  g.beginPath()
-  g.arc(64, 64, 50, 0, Math.PI * 2)
-  g.fill()
-  g.strokeStyle = '#ffffff'
-  g.lineWidth = 16
-  g.lineCap = 'round'
-  g.beginPath()
-  g.moveTo(42, 42)
-  g.lineTo(86, 86)
-  g.moveTo(86, 42)
-  g.lineTo(42, 86)
-  g.stroke()
+  g.fillText(text, 128, 134)
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
   return t
@@ -160,22 +154,17 @@ export class Kitchen {
   private readonly fx: Effects
   private readonly hemi = new HemisphereLight('#fff6e6', '#8a6040', 0.4)
   private steamTime = 0
-  private blockTime = 0
   private items: ItemView[] = []
   private pieces: Piece[] = []
   private chef: { root: Group; mixer: AnimationMixer; actions: Record<string, AnimationAction>; current: string; x: number; hat: Group; head: Object3D | null } | null = null
-  private pot = new Group()
-  private dish: Group | null = null
-  private dishTime = 0
+  private fallTime = 0
   private camX = 0
   private shake = 0
   private time = 0
   private width = 1
   private height = 1
   private flash = 0
-  private readonly redOutline = new MeshBasicMaterial({ color: '#e8392f', side: BackSide })
   private readonly wood = woodTexture()
-  private readonly noSign = new SpriteMaterial({ map: noTexture(), depthTest: false })
   shakeScale = 1
 
   private readonly renderer: WebGLRenderer
@@ -238,9 +227,10 @@ export class Kitchen {
     this.pieces = []
     this.fx.clear()
     this.level.clear()
-    this.dish = null
+    this.fallTime = 0
     const level = state.level
-    const end = level.potX + 6
+    const endX = finishEnd(level)
+    const end = endX + 6
     const start = -6
     const rnd = createRng(level.n * 31 + 5)
 
@@ -305,53 +295,101 @@ export class Kitchen {
     // Life on the back counter: boards, bowls and jars between the wall and the line.
     const backProps = ['cutting-board-round', 'bowl', 'plate-dinner', 'pot-stew', 'mortar-pestle', 'carton', 'pepper-mill', ...theme.shelfProps.slice(0, 3)]
     for (let x = start + 0.6; x < end - 1; x += 1.2 + rnd() * 1.6) {
-      if (Math.abs(x - level.potX) < 1.6) continue
+      if (x > level.finishX - 0.6 && x < endX + 0.6) continue
       const prop = this.assets.fitted(backProps[Math.floor(rnd() * backProps.length)], 0.55, 0.45)
       prop.position.set(x, -0.06, -1.05 - rnd() * 0.2)
       prop.rotation.y = (rnd() - 0.5) * 1.2
       this.level.add(prop)
     }
-    // The long chopping board the knife runs along: its top is y = 0.
-    this.wood.repeat.set((level.potX + 1.4) / 2.2, 1)
-    const board = new Mesh(new BoxGeometry(level.potX + 2.4, 0.07, BOARD_FRONT - BOARD_BACK), new MeshStandardMaterial({ map: this.wood, roughness: 0.75 }))
-    board.position.set((level.potX - 2.4) / 2 + 0.2, -0.035, 0)
-    board.receiveShadow = board.castShadow = true
-    this.level.add(board)
-
-    // At the end, a thick end-grain chopping block: the knife's last flip bites into it and the dish is served.
-    this.pot = this.endBlock()
-    this.pot.position.set(level.potX, 0, 0)
-    this.level.add(this.pot)
-
-    // Food and pans.
-    this.items = level.items.map((placed) => {
-      const root = placed.kind === 'pan' ? this.assets.fitted('frying-pan', placed.w, placed.h) : this.assets.fitted(INGREDIENTS[placed.ingredient!].model, placed.w, placed.h)
-      root.position.set(placed.x, 0, 0)
-      root.rotation.y = placed.kind === 'pan' ? 0 : (rnd() - 0.5) * 0.5
-      const materials = ownMaterials(root)
-      // An outline hull: the same meshes slightly larger, back faces in red (shown when it should not be cut).
-      const outline = root.clone(true)
-      outline.traverse((o) => {
-        const mesh = o as Mesh
-        if (mesh.isMesh) {
-          mesh.material = this.redOutline
-          mesh.castShadow = false
-        }
-      })
-      outline.scale.setScalar(1.09)
-      outline.position.set(0, -0.02, 0)
-      outline.rotation.set(0, 0, 0)
-      outline.visible = false
-      root.add(outline)
-      const sign = new Sprite(this.noSign)
-      sign.scale.setScalar(0.34)
-      sign.position.set(placed.x, placed.h + 0.36, 0.1)
-      sign.renderOrder = 5
-      sign.visible = false
-      this.level.add(root, sign)
-      return { root, materials, outline, sign, ingredient: placed.ingredient, look: placed.kind === 'pan' ? 'pan' : 'need', bob: rnd() * 6 } as ItemView
+    // The long chopping board the knife runs along (its top is y = 0), broken where the sink opens.
+    const boardMaterial = new MeshStandardMaterial({ map: this.wood, roughness: 0.6 })
+    const cuts = [...level.gaps].sort((a, b) => a.x0 - b.x0)
+    let from = -2.2
+    const pieces: [number, number][] = []
+    for (const g of cuts) {
+      pieces.push([from, g.x0])
+      from = g.x1
+    }
+    pieces.push([from, level.finishX])
+    for (const [a, b] of pieces) {
+      if (b - a < 0.05) continue
+      const map = this.wood.clone()
+      map.repeat.set((b - a) / 2.2, 1)
+      map.needsUpdate = true
+      const board = new Mesh(new BoxGeometry(b - a, 0.07, BOARD_FRONT - BOARD_BACK), boardMaterial.clone())
+      ;(board.material as MeshStandardMaterial).map = map
+      board.position.set((a + b) / 2, -0.035, 0)
+      board.receiveShadow = board.castShadow = true
+      this.level.add(board)
+    }
+    // The sink: a steel basin with water where the board breaks.
+    const steel = new MeshStandardMaterial({ color: '#c9ced6', metalness: 0.9, roughness: 0.25 })
+    // Deep blue water with a bright sheen, and a dark drain hole: it has to read as "don't land here" at a glance.
+    const water = new MeshStandardMaterial({ color: '#1f6fa8', emissive: '#0c3a5e', emissiveIntensity: 0.6, roughness: 0.05, metalness: 0.2, envMapIntensity: 2 })
+    const drain = new MeshStandardMaterial({ color: '#1a1d22', roughness: 0.5 })
+    for (const g of cuts) {
+      const w = g.x1 - g.x0
+      const basin = new Group()
+      const floor = new Mesh(new BoxGeometry(w, 0.04, 1.1), steel)
+      floor.position.y = -0.62
+      const water0 = new Mesh(new BoxGeometry(w - 0.04, 0.02, 1.06), water)
+      water0.position.y = -0.05
+      const hole = new Mesh(new CylinderGeometry(0.09, 0.09, 0.01, 20), drain)
+      hole.position.y = -0.035
+      basin.add(floor, water0, hole)
+      for (const side of [-1, 1]) {
+        const wallX = new Mesh(new BoxGeometry(0.04, 0.62, 1.1), steel)
+        wallX.position.set((side * w) / 2, -0.31, 0)
+        const wallZ = new Mesh(new BoxGeometry(w, 0.62, 0.04), steel)
+        wallZ.position.set(0, -0.31, side * 0.55)
+        basin.add(wallX, wallZ)
+      }
+      basin.position.set((g.x0 + g.x1) / 2, 0, 0)
+      basin.traverse((o) => ((o as Mesh).receiveShadow = true))
+      this.level.add(basin)
+    }
+    // The finish: a stripe, then the row of multiplier boards, ×1 to ×10.
+    const stripe = new Mesh(new BoxGeometry(0.06, 0.075, BOARD_FRONT - BOARD_BACK), new MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 }))
+    stripe.position.set(level.finishX - 0.03, -0.03, 0)
+    this.level.add(stripe)
+    level.boards.forEach((mult, i) => {
+      const colour = BOARD_COLOURS[Math.min(BOARD_COLOURS.length - 1, i)]
+      const top = new MeshStandardMaterial({ map: boardLabel(`×${mult}`, colour), roughness: 0.45, metalness: i === level.boards.length - 1 ? 0.35 : 0 })
+      const side = new MeshStandardMaterial({ color: new Color(colour).multiplyScalar(0.78), roughness: 0.6 })
+      const board = new Mesh(new BoxGeometry(BOARD_WIDTH - 0.02, 0.09, BOARD_FRONT - BOARD_BACK), [side, side, top, side, side, side])
+      board.position.set(level.finishX + (i + 0.5) * BOARD_WIDTH, -0.045, 0)
+      board.castShadow = board.receiveShadow = true
+      this.level.add(board)
     })
-    this.refreshLooks(state)
+    const backstop = new Mesh(new BoxGeometry(0.12, 0.6, BOARD_FRONT - BOARD_BACK), new MeshStandardMaterial({ color: '#8a5a32', roughness: 0.7 }))
+    backstop.position.set(endX + 0.06, 0.25, 0)
+    backstop.castShadow = true
+    this.level.add(backstop)
+
+    // Food, stacks of slabs and pans.
+    this.items = level.items.map((placed) => {
+      const root = new Group()
+      let inside = '#ffffff'
+      if (placed.kind === 'slab') {
+        root.add(slabMesh(placed.slab!, placed.w, placed.h))
+        inside = SLABS[placed.slab!].inside
+      } else {
+        const model = placed.kind === 'pan' ? this.assets.fitted('frying-pan', placed.w, placed.h) : this.assets.fitted(INGREDIENTS[placed.ingredient!].model, placed.w, placed.h)
+        model.rotation.y = placed.kind === 'pan' ? 0 : (rnd() - 0.5) * 0.5
+        if (placed.kind === 'pan') {
+          model.traverse((o) => {
+            const mesh = o as Mesh
+            if (mesh.isMesh) mesh.material = steel
+          })
+        } else inside = INGREDIENTS[placed.ingredient!].inside
+        root.add(model)
+      }
+      root.position.set(placed.x, placed.y0, placed.kind === 'slab' ? 0.02 : 0)
+      // Stacks lean a hair this way and that, like a pile stacked by hand.
+      if (placed.kind === 'slab') root.rotation.y = (rnd() - 0.5) * 0.12
+      this.level.add(root)
+      return { root, kind: placed.kind, inside, bob: rnd() * 6 }
+    })
 
     // The chef behind the counter.
     if (!this.chef) {
@@ -512,31 +550,6 @@ export class Kitchen {
     void rnd
   }
 
-  private endBlock(): Group {
-    const block = new Group()
-    const rings = document.createElement('canvas')
-    rings.width = rings.height = 128
-    const g = rings.getContext('2d')!
-    g.fillStyle = '#d9a46a'
-    g.fillRect(0, 0, 128, 128)
-    for (let r = 6; r < 64; r += 5) {
-      g.strokeStyle = `rgba(120, 70, 30, ${0.15 + (r % 3) * 0.06})`
-      g.lineWidth = 1.5
-      g.beginPath()
-      g.arc(64, 64, r, 0, Math.PI * 2)
-      g.stroke()
-    }
-    const top = new CanvasTexture(rings)
-    top.colorSpace = SRGBColorSpace
-    const side = new MeshStandardMaterial({ map: this.wood, color: '#c48a52', roughness: 0.8 })
-    const face = new MeshStandardMaterial({ map: top, roughness: 0.75 })
-    const body = new Mesh(new CylinderGeometry(0.95, 1.0, BLOCK_HEIGHT, 32), [side, face, side])
-    body.position.y = BLOCK_HEIGHT / 2
-    body.castShadow = body.receiveShadow = true
-    block.add(body)
-    return block
-  }
-
   private play(name: string, once = false): void {
     const chef = this.chef
     if (!chef) return
@@ -552,70 +565,58 @@ export class Kitchen {
     chef.current = name
   }
 
-  /** Food the ticket no longer wants gets dimmed with a red edge; foreign food has the red edge from the start. */
-  refreshLooks(state: RunState): void {
-    this.items.forEach((item, i) => {
-      if (state.cut[i] || item.look === 'pan' || !item.ingredient) return
-      const look = wanted(state, item.ingredient)
-      // How much the counter tells: later kitchens leave the counting (and then the whole ticket) to the player.
-      const marks = state.level.marks
-      const marked = (look === 'foreign' && marks !== 'none') || (look === 'extra' && marks === 'all')
-      if (look === item.look && item.outline.visible === marked) return
-      item.look = look
-      item.outline.visible = marked
-      item.sign.visible = marked
-      for (const m of item.materials) m.color.set(marked ? '#9a8f88' : '#ffffff')
-    })
-  }
-
   /** Visual reaction to the step's events. Returns screen positions for HUD pop-ups. */
-  react(state: RunState, events: RunEvent[]): { x: number; y: number; text: string; kind: 'perfect' | 'bad' | 'good' }[] {
-    const pops: { x: number; y: number; text: string; kind: 'perfect' | 'bad' | 'good' }[] = []
+  react(state: RunState, events: RunEvent[]): { x: number; y: number; text: string; kind: 'perfect' | 'bad' | 'good' | 'combo' }[] {
+    const pops: { x: number; y: number; text: string; kind: 'perfect' | 'bad' | 'good' | 'combo' }[] = []
     for (const e of events) {
       if (e.type === 'cut') {
         const item = this.items[e.index]
-        const inside = INGREDIENTS[e.ingredient].inside
-        this.split(item, e.at.x, inside)
-        this.fx.juice(e.at.x, e.at.y, inside, e.perfect ? 26 : 16, e.perfect ? 1.3 : 1)
-        this.fx.splat(e.at.x, inside)
-        this.fx.slash(e.at.x, e.at.y + 0.1, state.knife.angle, e.verdict === 'need' ? '#ffffff' : '#ff6a5a')
+        this.split(item, e.at.x)
+        this.fx.juice(e.at.x, e.at.y, item.inside, e.perfect ? 22 : 12, e.perfect ? 1.3 : 1)
+        this.fx.splat(e.at.x, item.inside)
+        this.fx.slash(e.at.x, e.at.y + 0.1, state.knife.angle, '#ffffff')
         if (e.perfect) this.fx.sparkle(e.at.x, e.at.y + 0.2)
-        if (e.verdict !== 'need') this.fx.smoke(e.at.x, e.at.y + 0.2)
-        const screen = this.toScreen(e.at.x, e.at.y + 0.6, 0)
-        if (e.verdict === 'need') {
-          this.shake = Math.max(this.shake, e.perfect ? 0.12 : 0.06)
-          if (e.perfect) {
-            this.flash = 1
-            pops.push({ ...screen, text: 'perfect', kind: 'perfect' })
-            this.play('clapping', true)
-          }
-        } else {
-          this.shake = Math.max(this.shake, 0.28)
-          pops.push({ ...screen, text: e.verdict, kind: 'bad' })
-          this.play('punch', true)
-        }
-      } else if (e.type === 'lineDone') {
-        this.refreshLooks(state)
+        this.shake = Math.max(this.shake, e.perfect ? 0.1 : 0.05)
+        const screen = this.toScreen(e.at.x, e.at.y + 0.35, 0.3)
+        pops.push({ ...screen, text: `+${e.points}`, kind: e.perfect ? 'perfect' : 'good' })
+        if (e.perfect) this.flash = Math.max(this.flash, 0.6)
+      } else if (e.type === 'combo') {
+        const k = state.knife
+        const screen = this.toScreen(k.x, k.y + 1.0, 0)
+        pops.push({ ...screen, text: `combo ×${Math.min(5, e.combo)}`, kind: 'combo' })
+        if (e.combo % 3 === 0) this.play('clapping', true)
+      } else if (e.type === 'comboLost') {
+        this.play('punch', true)
       } else if (e.type === 'stick') {
         this.fx.dust(state.knife.x + Math.cos(state.knife.angle) * KNIFE.blade)
         this.shake = Math.max(this.shake, 0.04)
       } else if (e.type === 'bounce') {
         this.shake = Math.max(this.shake, e.metal ? 0.16 : 0.05)
-      } else if (e.type === 'ruined') {
+        if (e.metal) {
+          const k = state.knife
+          this.fx.sparkle(k.x + Math.cos(k.angle) * KNIFE.blade, 0.25)
+          pops.push({ ...this.toScreen(k.x, k.y + 0.6, 0), text: 'clang', kind: 'bad' })
+        }
+      } else if (e.type === 'fell') {
         this.play('death', true)
       } else if (e.type === 'served') {
-        this.serve(state)
+        const k = state.knife
+        const x = k.x + Math.cos(k.angle) * KNIFE.blade
+        this.fx.dust(x, 0.04)
+        this.fx.celebrate(x, state.stars)
+        this.flash = 1
+        this.play(state.stars >= 2 ? 'jump' : 'idle', state.stars >= 2)
       }
     }
     return pops
   }
 
-  private split(item: ItemView, cutX: number, inside: string): void {
+  private split(item: ItemView, cutX: number): void {
+    const inside = item.inside
     item.root.updateMatrixWorld(true)
     const sides = [-1, 1]
     for (const side of sides) {
       const half = item.root.clone(true)
-      half.remove(half.children[half.children.length - 1]) // no outline on the halves
       const normal = new Vector3(side, 0, 0)
       const plane = new Plane(normal.clone(), -side * cutX)
       half.traverse((o) => {
@@ -636,19 +637,6 @@ export class Kitchen {
       })
     }
     item.root.visible = false
-    item.sign.visible = false
-  }
-
-  private serve(state: RunState): void {
-    const level = state.level
-    this.fx.dust(level.potX - 0.1, BLOCK_HEIGHT + 0.04)
-    this.fx.celebrate(level.potX, state.stars)
-    this.dish = this.assets.fitted(DISHES[level.dish].model, 1.1, 0.8)
-    this.dish.position.set(level.potX, BLOCK_HEIGHT + 0.95, 0.3)
-    this.dish.scale.setScalar(0.01)
-    this.scene.add(this.dish)
-    this.dishTime = 0
-    this.play(state.stars >= 2 ? 'jump' : 'idle', state.stars >= 2)
   }
 
   toScreen(x: number, y: number, z: number): { x: number; y: number } {
@@ -664,15 +652,12 @@ export class Kitchen {
     this.time += dt
     const portrait = this.height > this.width
     // Knife pose.
-    if (knife.mode === 'pot') {
-      // The last flip ends with the blade buried in the block, tip down, swaying a little.
-      this.blockTime += dt
-      const k = Math.min(1, this.blockTime / 0.12)
-      const target = { x: state.level.potX - 0.1, y: BLOCK_HEIGHT + KNIFE.blade - 0.22 }
-      this.knife.position.set(knife.x + (target.x - knife.x) * k, knife.y + (target.y - knife.y) * k, 0)
-      this.knife.rotation.z = -Math.PI / 2 + Math.sin(this.blockTime * 30) * Math.exp(-this.blockTime * 6) * 0.12
+    if (state.over === 'fell') {
+      // Down the sink: the knife tumbles into the water and slips away.
+      this.fallTime += dt
+      this.knife.position.set(knife.x, knife.y - this.fallTime * this.fallTime * 6, 0)
+      this.knife.rotation.z = knife.angle - this.fallTime * 3
     } else {
-      this.blockTime = 0
       this.knife.position.set(knife.x, knife.y, 0)
       this.knife.rotation.z = knife.angle
     }
@@ -693,8 +678,7 @@ export class Kitchen {
 
     // Food bobs a little while waiting; pieces and drops fly.
     for (const item of this.items) {
-      if (item.root.visible && item.look !== 'pan') item.root.position.y = Math.max(0, Math.sin(this.time * 2 + item.bob) * 0.012)
-      if (item.sign.visible) item.sign.scale.setScalar(0.34 + Math.sin(this.time * 6 + item.bob) * 0.025)
+      if (item.root.visible && item.kind === 'food') item.root.position.y = Math.max(0, Math.sin(this.time * 2 + item.bob) * 0.012)
     }
     this.pieces = this.pieces.filter((p) => {
       p.life -= dt
@@ -719,19 +703,11 @@ export class Kitchen {
       }
       return true
     })
-    // The served dish pops up over the pot.
-    if (this.dish) {
-      this.dishTime += dt
-      const k = Math.min(1, this.dishTime / 0.45)
-      const back = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2)
-      this.dish.scale.setScalar(Math.max(0.01, back))
-      this.dish.rotation.y += dt * 0.8
-    }
-
     // The chef walks behind the counter, a little ahead of the knife; at the end he stands at the pot.
     if (this.chef) {
       const chef = this.chef
-      const target = state.over ? state.level.potX - 0.2 : Math.min(state.level.potX - 0.2, knife.x + 2.2)
+      const end = finishEnd(state.level)
+      const target = state.over ? Math.min(end - 0.4, knife.x + 0.8) : Math.min(end - 0.4, knife.x + 2.2)
       const dx = target - chef.x
       const moving = Math.abs(dx) > 0.25
       chef.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * 2.6)
@@ -750,7 +726,7 @@ export class Kitchen {
 
     // Camera: follows the knife, a bit more of the counter ahead than behind.
     const ahead = this.framing?.ahead ?? (portrait ? 0.7 : 1.5)
-    const goal = Math.min(knife.x + ahead, state.level.potX - (portrait ? 0.4 : 1.2))
+    const goal = Math.min(knife.x + ahead, finishEnd(state.level) - (portrait ? 0.5 : 1.4))
     this.camX += (goal - this.camX) * Math.min(1, dt * 5)
     this.shake = Math.max(0, this.shake - dt * 1.6)
     const sx = (Math.random() - 0.5) * this.shake * this.shakeScale * 0.5

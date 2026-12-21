@@ -66,13 +66,16 @@ export interface Outcome {
   newBest: boolean
 }
 
-/** Applies a finished order. Any served dish with at least one star opens the next order. */
-export function complete(progress: Progress, n: number, stars: number, perfects: number, total: number): Outcome {
+/** Coins for an order: its points times the board the knife ended in. */
+export const orderCoins = (points: number, board: number) => Math.round((points * Math.max(1, board)) / COINS.pointsPerCoin)
+
+/** Applies a finished order. Any order finished with at least one star opens the next one. */
+export function complete(progress: Progress, n: number, stars: number, points: number, board: number, total: number): Outcome {
   const bonus = KNIVES.find((k) => k.id === progress.knife)?.bonus ?? 0
   const id = `o${n}`
   const before = progress.stars[id] ?? 0
   const firstClear = stars > 0 && before === 0
-  const base = stars > 0 ? stars * COINS.perStar + perfects * COINS.perfect + (firstClear ? COINS.firstClear : 0) : 0
+  const base = stars > 0 ? orderCoins(points, board) + (firstClear ? COINS.firstClear : 0) : 0
   const coins = Math.round(base * (1 + bonus / 100))
   const next: Progress = {
     ...progress,

@@ -1,4 +1,12 @@
-# Status – Cut to Order
+# Status – Chop Stack (formerly Cut to Order)
+
+## v0.7 (2026-12-21): Slice Master core, Chop Stack
+- Everything on the counter is cut; stacks of painted slabs (8 kinds) sliced layer by layer; combo ×2–×5 for flips that keep cutting; steel pans (from order 4) knock the knife back; the sink (from order 10) ends the run; the last flip lands on boards ×1, ×2, ×3, ×5, ×10 that multiply the points into coins. Stars: 60 % / 85 % sliced.
+- Look: hand-built steel knives, studio reflections, rim light, closer camera, grade and vignette; scoreboard HUD with progress and combo; result with sliced / points / board.
+- Daily special (28 proved orders, streak); knives widen the perfect cut; rewarded double coins (Full Launch).
+- Levels and the daily pool rebuilt and proved by the bot (docs/LEVELS.txt).
+- Not yet: store media for the new look, the pre-submission check (agent-kit portal-submit), test with people.
+
 
 ## v0.5 (2026-12-21): shorter flips on a rhythm
 - One flip 1.37 m, items one flip apart, skips need a second tap in the air. Levels rebuilt (docs/LEVELS.txt). Checks: lint, typecheck, 20 unit, 5 e2e, build.

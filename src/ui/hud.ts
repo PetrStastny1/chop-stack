@@ -1,28 +1,23 @@
-// The in-game HUD: pause button, the order ticket with counters, wrong-cut pips, coins, pop-ups and hints.
-import { DISHES, INGREDIENTS } from '../content/food.ts'
-import { MISTAKES_TO_RUIN } from '../game/logic/config.ts'
-import type { RunState } from '../game/logic/run.ts'
+// The in-game HUD: pause, the order's progress bar and score with the combo, coins, pop-ups and hints.
+import { COMBO_MAX } from '../game/logic/config.ts'
+import { comboMultiplier, type RunState } from '../game/logic/run.ts'
 import { t } from '../i18n/index.ts'
 import { icon } from './icons.ts'
 
 export class Hud {
   private readonly root: HTMLElement
-  private ticket: HTMLElement | null = null
+  private board: HTMLElement | null = null
   private hint: HTMLElement | null = null
   private shown = ''
-
-  private readonly thumbs: Map<string, string>
   private readonly onPause: () => void
 
-  constructor(root: HTMLElement, thumbs: Map<string, string>, onPause: () => void) {
+  constructor(root: HTMLElement, onPause: () => void) {
     this.root = root
-    this.thumbs = thumbs
     this.onPause = onPause
   }
 
   show(state: RunState, coins: number): void {
     const level = state.level
-    const dish = DISHES[level.dish]
     this.root.hidden = false
     this.root.innerHTML = `
       <div class="topbar">
@@ -30,21 +25,14 @@ export class Hud {
         <div class="spacer"></div>
         <div class="pill" data-testid="coins"><span class="coin"></span><span data-coins>${coins}</span></div>
       </div>
-      <div class="ticket" data-testid="ticket">
-        <div class="ticket-head">
-          <img alt="" src="${this.thumbs.get(dish.model) ?? ''}">
-          <div><small>${level.id.startsWith('d') ? t('daily') : t('order', { n: level.n })}</small><b>${t(`dish.${dish.id}`)}</b></div>
-          <div class="mist" aria-label="${t('wrongCuts')}">${Array.from({ length: MISTAKES_TO_RUIN }, () => '<i></i>').join('')}</div>
-        </div>
-        <div class="lines">${level.ticket
-          .map(
-            (line, i) =>
-              `<div class="line" data-line="${i}" data-testid="line-${line.ingredient}"><img alt="${line.ingredient}" src="${this.thumbs.get(INGREDIENTS[line.ingredient].model) ?? ''}"><span data-count>0/${line.count}</span></div>`,
-          )
-          .join('')}</div>
+      <div class="scoreboard" data-testid="scoreboard">
+        <small>${level.id.startsWith('d') ? t('daily') : t('order', { n: level.n })}</small>
+        <div class="progress" aria-hidden="true"><i data-progress></i></div>
+        <b data-points>0</b>
+        <div class="combo" data-combo hidden>${icon('flame')}<span></span></div>
       </div>
       <div id="pops"></div>`
-    this.ticket = this.root.querySelector('.ticket')
+    this.board = this.root.querySelector('.scoreboard')
     // The press must not reach the counter (it would flip the knife); the pause opens on click so the
     // same tap cannot land on the sheet it opens.
     const button = this.root.querySelector('[data-testid="pause"]')!
@@ -60,29 +48,30 @@ export class Hud {
   hide(): void {
     this.root.hidden = true
     this.root.innerHTML = ''
-    this.ticket = null
+    this.board = null
     this.hint = null
   }
 
   update(state: RunState): void {
-    if (!this.ticket) return
-    const key = `${state.left.join(',')}|${state.mistakes}`
+    if (!this.board) return
+    const share = Math.max(0, Math.min(1, state.knife.x / state.level.finishX))
+    const bar = this.board.querySelector<HTMLElement>('[data-progress]')!
+    bar.style.transform = `scaleX(${share})`
+    const key = `${state.points}|${state.combo}`
     if (key === this.shown) return
+    const [before] = this.shown.split('|')
     this.shown = key
-    state.level.ticket.forEach((line, i) => {
-      const el = this.ticket!.querySelector<HTMLElement>(`[data-line="${i}"]`)!
-      const done = line.count - state.left[i]
-      const text = `${done}/${line.count}`
-      const count = el.querySelector('[data-count]')!
-      if (count.textContent !== text) {
-        count.textContent = text
-        el.classList.remove('bump')
-        void el.offsetWidth
-        el.classList.add('bump')
-      }
-      el.classList.toggle('done', state.left[i] === 0)
-    })
-    this.ticket.querySelectorAll('.mist i').forEach((pip, i) => pip.classList.toggle('on', i < state.mistakes))
+    const points = this.board.querySelector<HTMLElement>('[data-points]')!
+    points.textContent = String(state.points)
+    if (before !== String(state.points)) {
+      points.classList.remove('bump')
+      void points.offsetWidth
+      points.classList.add('bump')
+    }
+    const combo = this.board.querySelector<HTMLElement>('[data-combo]')!
+    combo.hidden = state.combo < 2
+    combo.querySelector('span')!.textContent = `×${comboMultiplier(state.combo)}`
+    combo.classList.toggle('max', state.combo >= COMBO_MAX)
   }
 
   coins(n: number): void {
@@ -90,14 +79,14 @@ export class Hud {
     if (el) el.textContent = String(n)
   }
 
-  shakeTicket(): void {
-    if (!this.ticket) return
-    this.ticket.classList.remove('shake')
-    void this.ticket.offsetWidth
-    this.ticket.classList.add('shake')
+  shake(): void {
+    if (!this.board) return
+    this.board.classList.remove('shake')
+    void this.board.offsetWidth
+    this.board.classList.add('shake')
   }
 
-  pop(x: number, y: number, text: string, kind: 'perfect' | 'bad' | 'good'): void {
+  pop(x: number, y: number, text: string, kind: 'perfect' | 'bad' | 'good' | 'combo'): void {
     const layer = this.root.querySelector('#pops')
     if (!layer) return
     const el = document.createElement('div')
@@ -107,29 +96,6 @@ export class Hud {
     el.textContent = text
     layer.append(el)
     setTimeout(() => el.remove(), 950)
-  }
-
-  /** A small picture of the cut food flies from the counter to its line on the ticket. */
-  fly(from: { x: number; y: number }, model: string, line: number): void {
-    const target = this.ticket?.querySelector<HTMLElement>(`[data-line="${line}"] img`)
-    const layer = this.root.querySelector('#pops')
-    if (!target || !layer) return
-    const box = target.getBoundingClientRect()
-    const img = document.createElement('img')
-    img.className = 'fly'
-    img.src = this.thumbs.get(model) ?? ''
-    img.style.left = `${from.x - 22}px`
-    img.style.top = `${from.y - 22}px`
-    layer.append(img)
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        img.style.left = `${box.left + box.width / 2 - 22}px`
-        img.style.top = `${box.top + box.height / 2 - 22}px`
-        img.style.transform = 'scale(0.6)'
-        img.style.opacity = '0.2'
-      }),
-    )
-    setTimeout(() => img.remove(), 520)
   }
 
   setHint(text: string | null, kind: 'tap' | 'red' = 'tap'): void {

@@ -56,6 +56,33 @@ export const INGREDIENTS: Record<IngredientId, Ingredient> = {
   beet: I('beet', 'beet', 0.36, 0.97, '#c0306a', 'crisp'),
 }
 
+/** Stackable slabs: the bricks of the counter. Drawn by hand (render3d/slabs.ts), cut through layer by layer. */
+export type SlabId = 'steak' | 'cheese' | 'bread' | 'salmon' | 'melon' | 'cake' | 'tofu' | 'ham'
+
+export interface Slab {
+  id: SlabId
+  /** Thickness of one layer (m). */
+  h: number
+  /** Outside, the cut face, and the stripe or speckle colour. */
+  outside: string
+  inside: string
+  detail: string
+  texture: Texture
+}
+
+export const SLAB_WIDTH = 0.86
+
+export const SLABS: Record<SlabId, Slab> = {
+  steak: { id: 'steak', h: 0.15, outside: '#b8433a', inside: '#ff7f86', detail: '#fff0ea', texture: 'meat' },
+  cheese: { id: 'cheese', h: 0.17, outside: '#ffc93c', inside: '#ffe38a', detail: '#e8a51c', texture: 'soft' },
+  bread: { id: 'bread', h: 0.18, outside: '#c9792e', inside: '#fff0d2', detail: '#a85a1e', texture: 'bread' },
+  salmon: { id: 'salmon', h: 0.13, outside: '#ff8a5c', inside: '#ffb08a', detail: '#fff3ea', texture: 'meat' },
+  melon: { id: 'melon', h: 0.17, outside: '#3fa34d', inside: '#ff4f63', detail: '#2a1a1a', texture: 'juicy' },
+  cake: { id: 'cake', h: 0.2, outside: '#ffd6e6', inside: '#fff2d6', detail: '#ff8fb6', texture: 'soft' },
+  tofu: { id: 'tofu', h: 0.15, outside: '#f7f1df', inside: '#ffffff', detail: '#e9dfc4', texture: 'soft' },
+  ham: { id: 'ham', h: 0.12, outside: '#ff9aa6', inside: '#ffc2c8', detail: '#ffffff', texture: 'meat' },
+}
+
 export type DishId = 'burger' | 'hotdog' | 'sandwich' | 'pizza' | 'salad' | 'soup' | 'skewer' | 'taco' | 'fruitsalad' | 'maki' | 'nigiri' | 'ramen' | 'grillplate' | 'dimsum'
 
 export interface Dish {
@@ -92,22 +119,24 @@ export type KitchenId =
 export interface Kitchen {
   id: KitchenId
   dishes: readonly DishId[]
+  /** Slabs stacked on this kitchen's counter. */
+  slabs: readonly SlabId[]
 }
 
 /** Twelve kitchens; the campaign visits a different one every order (see generate.ts). */
 export const KITCHENS: readonly Kitchen[] = [
-  { id: 'stand', dishes: ['burger', 'hotdog', 'sandwich'] },
-  { id: 'pizzeria', dishes: ['pizza', 'salad', 'sandwich'] },
-  { id: 'sushi', dishes: ['maki', 'nigiri', 'ramen'] },
-  { id: 'grill', dishes: ['grillplate', 'skewer', 'taco', 'hotdog'] },
-  { id: 'fruitbar', dishes: ['fruitsalad', 'salad', 'pizza'] },
-  { id: 'grand', dishes: ['burger', 'pizza', 'soup', 'maki', 'grillplate', 'taco', 'fruitsalad'] },
-  { id: 'diner', dishes: ['burger', 'hotdog', 'sandwich'] },
-  { id: 'trattoria', dishes: ['pizza', 'salad', 'soup'] },
-  { id: 'taqueria', dishes: ['taco', 'grillplate', 'salad'] },
-  { id: 'noodles', dishes: ['ramen', 'dimsum', 'skewer'] },
-  { id: 'beach', dishes: ['fruitsalad', 'skewer', 'hotdog'] },
-  { id: 'chalet', dishes: ['soup', 'sandwich', 'grillplate'] },
+  { id: 'stand', dishes: ['burger', 'hotdog', 'sandwich'], slabs: ['steak', 'cheese', 'bread'] },
+  { id: 'pizzeria', dishes: ['pizza', 'salad', 'sandwich'], slabs: ['cheese', 'ham', 'bread'] },
+  { id: 'sushi', dishes: ['maki', 'nigiri', 'ramen'], slabs: ['salmon', 'tofu', 'melon'] },
+  { id: 'grill', dishes: ['grillplate', 'skewer', 'taco', 'hotdog'], slabs: ['steak', 'ham', 'bread'] },
+  { id: 'fruitbar', dishes: ['fruitsalad', 'salad', 'pizza'], slabs: ['melon', 'cake', 'cheese'] },
+  { id: 'grand', dishes: ['burger', 'pizza', 'soup', 'maki', 'grillplate', 'taco', 'fruitsalad'], slabs: ['steak', 'salmon', 'cake', 'cheese'] },
+  { id: 'diner', dishes: ['burger', 'hotdog', 'sandwich'], slabs: ['bread', 'cheese', 'ham'] },
+  { id: 'trattoria', dishes: ['pizza', 'salad', 'soup'], slabs: ['ham', 'cheese', 'bread'] },
+  { id: 'taqueria', dishes: ['taco', 'grillplate', 'salad'], slabs: ['steak', 'cheese', 'melon'] },
+  { id: 'noodles', dishes: ['ramen', 'dimsum', 'skewer'], slabs: ['tofu', 'salmon', 'steak'] },
+  { id: 'beach', dishes: ['fruitsalad', 'skewer', 'hotdog'], slabs: ['melon', 'salmon', 'cake'] },
+  { id: 'chalet', dishes: ['soup', 'sandwich', 'grillplate'], slabs: ['cheese', 'ham', 'cake'] },
 ]
 
 /** The campaign: six chapters of twenty orders; each chapter adds one idea (generate.ts). */

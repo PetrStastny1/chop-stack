@@ -14,27 +14,27 @@ test('the shipped campaign: 120 orders, each served with three stars by its stor
     const s = replay(level, level.demo)
     assert.equal(s.over, 'served', `order ${level.n}`)
     assert.equal(s.stars, 3, `order ${level.n}`)
+    assert.ok(s.board >= 1)
   })
 })
 
-test('difficulty grows: later kitchens have longer counters and more to skip', () => {
+test('difficulty grows: later orders have longer counters, taller stacks, pans and the sink', () => {
   const all = levels as unknown as Level[]
   const avg = (from: number, to: number, f: (l: Level) => number) => all.slice(from, to).reduce((a, l) => a + f(l), 0) / (to - from)
-  const skip = (l: Level) => l.items.length - l.ticket.reduce((a, t) => a + t.count, 0)
-  assert.ok(avg(100, 120, (l) => l.potX) > avg(0, 20, (l) => l.potX))
-  assert.ok(avg(100, 120, skip) > avg(0, 20, skip) + 2)
+  const hazards = (l: Level) => l.items.filter((i) => i.kind === 'pan').length + l.gaps.length
+  assert.ok(avg(100, 120, (l) => l.finishX) > avg(0, 20, (l) => l.finishX) + 8)
+  assert.ok(avg(100, 120, (l) => l.items.length) > avg(0, 20, (l) => l.items.length) * 2)
+  assert.ok(avg(100, 120, hazards) > avg(0, 20, hazards) + 2)
 })
 
-test('the daily pool: 28 specials, ids d0–d27, kitchens in turn, each served cleanly by its stored taps', () => {
+test('the daily pool: 28 specials, ids d0–d27, kitchens in turn, each finished with three stars by its stored taps', () => {
   const all = daily as unknown as (Level & { demo: number[] })[]
   assert.equal(all.length, DAILY_COUNT)
   all.forEach((level, i) => {
     assert.equal(level.id, `d${i}`)
-    assert.equal(level.marks, 'foreign')
     const s = replay(level, level.demo)
     assert.equal(s.over, 'served', level.id)
-    assert.equal(s.mistakes, 0, level.id)
-    assert.ok(s.left.every((n) => n === 0), level.id)
+    assert.equal(s.stars, 3, level.id)
   })
   assert.equal(new Set(all.map((l) => l.kitchen)).size, 12)
 })

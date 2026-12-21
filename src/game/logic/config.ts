@@ -1,4 +1,4 @@
-// Tuning for Cut to Order. Units: world metres along the counter (x to the right, y up), seconds.
+// Tuning. Units: world metres along the counter (x to the right, y up), seconds.
 
 /** Fixed simulation step: the run is the same at 60, 120 and 144 Hz. */
 export const STEP = 1 / 60
@@ -33,16 +33,23 @@ export const PERFECT_ZONE = 0.34
 /** Food counts as hit this far beyond its sides (metres). */
 export const CUT_REACH = 0.1
 
-/** Wrong cuts (foreign item or one the ticket no longer needs) before the dish is ruined. */
-export const MISTAKES_TO_RUIN = 3
+/** The row of multiplier boards at the end of the counter: width of one board (m) and their numbers. A plain flip over the finish lands on ×2; a well-timed second tap reaches ×5, a perfect one ×10. */
+export const BOARD_WIDTH = 0.45
+export const BOARDS = [1, 2, 3, 5, 10] as const
 
-/** The order is served once the knife reaches the chopping block at the end (its pivot this far before the centre). */
-export const POT_REACH = 0.9
+/** The combo multiplies each slice's points up to this. */
+export const COMBO_MAX = 5
+
+/** A knife whose pivot drops this low has gone down the sink. */
+export const FALL_BELOW = -1.2
+
+/** Share of everything on the counter cut for one, two and three stars (one star only needs the boards). */
+export const STARS_AT = [0, 0.6, 0.85] as const
 
 export const COINS = {
   /** The daily special's base pay (see dailyCoins). */
   daily: 40,
-  perStar: 10,
-  perfect: 2,
+  /** Coins = points × board ÷ this. */
+  pointsPerCoin: 4,
   firstClear: 15,
 } as const

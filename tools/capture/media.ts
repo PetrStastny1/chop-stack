@@ -18,7 +18,7 @@ const SAVE = JSON.stringify({ coins: 0, open: 120, knives: ['chef'], knife: 'che
 async function openGame(w: number, h: number, scale = 1): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale, hasTouch: w < h, isMobile: false })
   page.on('pageerror', (e) => console.error('pageerror', String(e)))
-  await page.addInitScript((d) => localStorage.setItem('cut-to-order.save.v1', d), SAVE)
+  await page.addInitScript((d) => localStorage.setItem('chop-stack.save.v1', d), SAVE)
   await page.goto(`${base}/?test`)
   await page.waitForSelector('[data-testid="title"]', { timeout: 60000 })
   await page.waitForTimeout(500)
@@ -57,7 +57,7 @@ for (const [name, w, h, framing, size] of [
   await startOrder(page, 5, framing, true)
   await advance(page, 1200)
   await page.evaluate((size) => {
-    document.getElementById('screen')!.innerHTML = `<main class="screen title-screen" style="background:linear-gradient(180deg, rgba(255,244,226,.55), rgba(255,244,226,0) 38%);justify-content:flex-start;padding-top:${Math.round(size * 0.22)}px"><div class="logo" style="animation:none"><h1 style="font-size:${size}px;-webkit-text-stroke:${Math.round(size / 30)}px #fff">Cut to<span>Order</span></h1></div></main>`
+    document.getElementById('screen')!.innerHTML = `<main class="screen title-screen" style="background:linear-gradient(180deg, rgba(255,244,226,.55), rgba(255,244,226,0) 38%);justify-content:flex-start;padding-top:${Math.round(size * 0.22)}px"><div class="logo" style="animation:none"><h1 style="font-size:${size}px;-webkit-text-stroke:${Math.round(size / 30)}px #fff">Chop<span>Stack</span></h1></div></main>`
   }, size)
   await page.waitForTimeout(200)
   await page.screenshot({ path: `${covers}/${name}.png` })
@@ -92,7 +92,7 @@ async function film(w: number, h: number, tag: string): Promise<void> {
     }
     await page.close()
   }
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', `${dir}/f%05d.jpg`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${videos}/cut-to-order-${tag}.mp4`])
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', `${dir}/f%05d.jpg`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${videos}/chop-stack-${tag}.mp4`])
 }
 
 await film(1920, 1080, 'landscape-1920x1080')

@@ -1,12 +1,12 @@
-// Cut to Order: the browser layer. Fixed-step game loop, input, screens, saving and the portal SDK.
+// Chop Stack: the browser layer. Fixed-step game loop, input, screens, saving and the portal SDK.
 import { Group, SRGBColorSpace, WebGLRenderer } from 'three'
-import { DISHES, INGREDIENTS } from '../content/food.ts'
+import { DISHES, INGREDIENTS, SLABS } from '../content/food.ts'
 import dailyJson from '../content/daily.json'
 import levelsJson from '../content/levels.json'
 import { Sound } from '../game/feedback/audio.ts'
 import { PERFECT_ZONE, STEP } from '../game/logic/config.ts'
 import { buyKnife, complete, completeDaily, dailyCoins, dailyIndex, dailyStreak, dayNumber, KNIVES, perfectZone, type KnifeId, type Progress } from '../game/logic/progress.ts'
-import { startRun, step, tap, type Knife, type Level, type RunEvent, type RunState } from '../game/logic/run.ts'
+import { sliceable, startRun, step, tap, type Knife, type Level, type RunEvent, type RunState } from '../game/logic/run.ts'
 import { loadAssets, type Assets } from '../game/render3d/assets.ts'
 import { Kitchen } from '../game/render3d/kitchen.ts'
 import { knifeObject } from '../game/render3d/knifeModel.ts'
@@ -51,7 +51,6 @@ let paused = false
 let acc = 0
 let last = 0
 let started = false
-let streak = 0
 /** A short hit-stop after a perfect cut: the run waits, the picture keeps moving. */
 let freeze = 0
 const flashEl = document.getElementById('flash')!
@@ -102,15 +101,15 @@ function playLevel(level: Stored): void {
   demo = null
   paused = false
   started = false
-  streak = 0
   acc = 0
   mode = 'play'
   kitchen.setup(run)
   screenEl.innerHTML = ''
   hud.show(run, progress.coins)
-  // Orders 1–2 teach the tap; the first order of kitchens 2 and 3 says what the counter stops marking.
-  const first = (level.n - 1) % 20 === 0
-  hud.setHint(level.n <= 2 ? t('tapToFlip') : first && level.marks === 'foreign' ? t('hintCount') : first && level.marks === 'none' ? t('hintRead') : null, first && level.n > 20 ? 'red' : 'tap')
+  // Orders 1–2 teach the tap; the first pan and the first sink say how to get over them.
+  const firstPan = level.items.some((i) => i.kind === 'pan') && !LEVELS.slice(0, level.n - 1).some((l) => l.items.some((i) => i.kind === 'pan'))
+  const firstSink = level.gaps.length > 0 && !LEVELS.slice(0, level.n - 1).some((l) => l.gaps.length > 0)
+  hud.setHint(level.n <= 2 ? t('tapToFlip') : firstSink ? t('hintSink') : firstPan ? t('hintPan') : null, 'tap')
 }
 
 function startDemo(): void {
@@ -126,7 +125,7 @@ function onEvents(events: RunEvent[]): void {
   const pops = kitchen.react(run, events)
   if (demo) return
   for (const p of pops) {
-    const text = p.text === 'perfect' ? (streak >= 1 ? `${t('perfect')} ×${streak + 1}` : t('perfect')) : p.text === 'extra' ? t('extra') : t('foreign')
+    const text = p.text === 'clang' ? t('clang') : p.text.startsWith('combo') ? `${t('combo')} ${p.text.slice(6)}` : p.text
     hud.pop(p.x, p.y, text, p.kind)
   }
   for (const e of events) {
@@ -136,37 +135,31 @@ function onEvents(events: RunEvent[]): void {
         started = true
         platform.gameplayStart()
       }
-      if ((run.level.n <= 2 || (run.level.n - 1) % 20 === 0) && run.flips >= 3) hud.setHint(null)
+      if (run.flips >= 3 && (run.level.n <= 2 || run.knife.x > 6)) hud.setHint(null)
     } else if (e.type === 'cut') {
-      const texture = INGREDIENTS[e.ingredient].texture
-      if (e.verdict === 'need') {
-        streak = e.perfect ? streak + 1 : 0
-        sound.chop(texture, e.perfect, streak)
-        if (e.perfect) {
-          freeze = 0.06
-          flash('good')
-        }
-        const line = run.level.ticket.findIndex((l) => l.ingredient === e.ingredient)
-        hud.fly(kitchen.toScreen(e.at.x, e.at.y, 0), INGREDIENTS[e.ingredient].model, line)
-        if (navigator.vibrate && progress.settings.shake) navigator.vibrate(e.perfect ? 18 : 10)
-      } else {
-        streak = 0
-        sound.chop(texture, false, 0)
-        sound.wrong()
-        hud.shakeTicket()
-        flash('bad')
-        if (navigator.vibrate && progress.settings.shake) navigator.vibrate([20, 40, 30])
+      const item = run.level.items[e.index]
+      const texture = item.kind === 'slab' ? SLABS[item.slab!].texture : INGREDIENTS[item.ingredient!].texture
+      sound.chop(texture, e.perfect, Math.min(4, e.combo))
+      if (e.perfect) {
+        freeze = 0.05
+        flash('good')
       }
-    } else if (e.type === 'lineDone') {
+      if (navigator.vibrate && progress.settings.shake) navigator.vibrate(e.perfect ? 14 : 8)
+    } else if (e.type === 'combo') {
       sound.tick()
-      // The first time something turns red, say what red means.
-      if (run.level.n <= 6 && run.level.marks === 'all' && run.level.items.some((it, i) => !run!.cut[i] && it.ingredient === e.ingredient)) hud.setHint(t('skipRed'), 'red')
+    } else if (e.type === 'comboLost') {
+      hud.shake()
     } else if (e.type === 'stick') {
       sound.stick()
     } else if (e.type === 'bounce') {
-      if (e.metal) sound.clank()
-    } else if (e.type === 'ruined') {
+      if (e.metal) {
+        sound.clank()
+        flash('bad')
+        if (navigator.vibrate && progress.settings.shake) navigator.vibrate([20, 40, 30])
+      }
+    } else if (e.type === 'fell') {
       sound.ruined()
+      flash('bad')
       finishRun()
     } else if (e.type === 'served') {
       sound.serve(e.stars)
@@ -184,7 +177,7 @@ function finishRun(): void {
   const done = run
   const day = dailyDay
   const streakBefore = day === null ? 0 : dailyStreak(progress, day)
-  const outcome = day === null ? complete(progress, done.level.n, done.stars, done.perfects, LEVELS.length) : completeDaily(progress, day, done.stars)
+  const outcome = day === null ? complete(progress, done.level.n, done.stars, done.points, done.board, LEVELS.length) : completeDaily(progress, day, done.stars)
   progress = outcome.progress
   lastReward = outcome.coins
   persist()
@@ -196,22 +189,23 @@ function finishRun(): void {
       screenEl.innerHTML = resultSheet(
         {
           n: done.level.n,
-          dish: done.level.dish,
           stars: done.stars,
-          ruined: done.over === 'ruined',
+          fell: done.over === 'fell',
+          points: done.points,
+          board: done.board,
+          slices: done.slices,
+          total: sliceable(done.level),
+          bestCombo: done.bestCombo,
           coins: outcome.coins,
           firstClear: outcome.firstClear,
           hasNext: day === null && done.level.n < LEVELS.length,
           daily: day === null ? undefined : { streak: streakBefore + (outcome.coins > 0 ? 1 : 0), paid: outcome.coins > 0 },
-          lines: done.level.ticket.map((l, i) => ({ model: INGREDIENTS[l.ingredient].model, done: l.count - done.left[i], count: l.count })),
-          mistakes: done.mistakes,
           canDouble: platform.adsEnabled,
         },
-        thumbs,
       )
       for (let i = 0; i < Math.min(8, outcome.coins / 5); i++) setTimeout(() => sound.coin(), 500 + i * 60)
     },
-    done.over === 'ruined' ? 1300 : 1500,
+    done.over === 'fell' ? 1100 : 1400,
   )
 }
 
@@ -491,7 +485,7 @@ async function boot(): Promise<void> {
   kitchen = new Kitchen(renderer, assets)
   kitchen.shakeScale = progress.settings.shake ? 1 : 0
   kitchen.setKnife(KNIVES.find((k) => k.id === progress.knife)!)
-  hud = new Hud(hudEl, thumbs, pause)
+  hud = new Hud(hudEl, pause)
   resize()
   showTitle()
   platform.loadingStop()
@@ -504,7 +498,7 @@ void boot()
 
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) {
   ;(window as unknown as { cut: unknown }).cut = {
-    state: () => (run ? { mode, n: run.level.n, over: run.over, stars: run.stars, left: run.left, mistakes: run.mistakes, knife: run.knife, flips: run.flips, demo: !!demo } : null),
+    state: () => (run ? { mode, n: run.level.n, over: run.over, stars: run.stars, points: run.points, slices: run.slices, combo: run.combo, board: run.board, knife: run.knife, flips: run.flips, demo: !!demo } : null),
     level: (n: number) => LEVELS[n - 1],
     start: (n: number) => startLevel(n),
     autoplay: (n: number) => {

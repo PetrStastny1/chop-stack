@@ -1,54 +1,49 @@
-// One order: the knife flips along the counter, cuts what the ticket asks for and drops into the pot.
+// One order: the knife flips along the counter and slices through everything on it, stacks of slabs layer by
+// layer; flips that keep cutting build a combo, steel pans knock it off, a sink swallows the knife, and the last
+// flip bites into a row of boards whose number multiplies the order's points.
 // Pure and deterministic: no DOM, no clock, no randomness. Advance it with fixed STEP ticks.
-import type { DishId, IngredientId, KitchenId } from '../../content/food.ts'
-import { INGREDIENTS } from '../../content/food.ts'
-import { CUT_REACH, KNIFE, MISTAKES_TO_RUIN, PERFECT_ZONE, POT_REACH, STEP } from './config.ts'
+import type { IngredientId, KitchenId, SlabId } from '../../content/food.ts'
+import { BOARD_WIDTH, COMBO_MAX, CUT_REACH, FALL_BELOW, KNIFE, STARS_AT, STEP } from './config.ts'
 
-export interface TicketLine {
-  ingredient: IngredientId
-  count: number
-}
-
-/** Something on the counter: food to cut (or to skip) or a metal pan the blade bounces off. */
+/** Something on the counter: whole food, one slab of a stack, or a steel pan the blade bounces off. */
 export interface Placed {
-  kind: 'food' | 'pan'
+  kind: 'food' | 'slab' | 'pan'
   ingredient?: IngredientId
-  /** Centre along the counter. */
+  slab?: SlabId
+  /** Centre along the counter, width, bottom and height (m). */
   x: number
   w: number
+  y0: number
   h: number
+}
+
+/** A gap in the counter (the sink): a knife that comes down here is lost. */
+export interface Gap {
+  x0: number
+  x1: number
 }
 
 export interface Level {
   id: string
-  /** 1-based position in the campaign. */
+  /** 1-based position in the campaign (for a daily special: the order whose difficulty it borrows). */
   n: number
   kitchen: KitchenId
-  dish: DishId
-  ticket: readonly TicketLine[]
   items: readonly Placed[]
-  /** Centre of the pot at the end of the counter. */
-  potX: number
-  /** Early levels cannot be ruined: wrong cuts only cost stars. */
-  forgiving: boolean
-  /**
-   * What the counter marks as "don't cut": everything the ticket does not want (the first kitchen teaches the rule),
-   * only foreign food (the player counts the ticket lines himself), or nothing (he reads the ticket for all of it).
-   */
-  marks: 'all' | 'foreign' | 'none'
+  gaps: readonly Gap[]
+  /** Where the row of multiplier boards starts; board i spans finishX + i*BOARD_WIDTH. */
+  finishX: number
+  boards: readonly number[]
 }
-
-export type Verdict = 'need' | 'extra' | 'foreign'
 
 export type RunEvent =
   | { type: 'flip' }
-  | { type: 'cut'; index: number; ingredient: IngredientId; verdict: Verdict; perfect: boolean; at: { x: number; y: number } }
-  | { type: 'lineDone'; ingredient: IngredientId }
-  | { type: 'ticketDone' }
-  | { type: 'stick'; onBoard: boolean }
+  | { type: 'cut'; index: number; perfect: boolean; combo: number; points: number; at: { x: number; y: number } }
+  | { type: 'combo'; combo: number }
+  | { type: 'comboLost' }
+  | { type: 'stick'; board: number | null }
   | { type: 'bounce'; metal: boolean }
-  | { type: 'ruined' }
-  | { type: 'served'; stars: number }
+  | { type: 'fell' }
+  | { type: 'served'; stars: number; board: number }
 
 export interface Knife {
   x: number
@@ -58,7 +53,7 @@ export interface Knife {
   /** Direction of the blade (radians, 0 = pointing forward along the counter). */
   angle: number
   spin: number
-  mode: 'stuck' | 'air' | 'pot'
+  mode: 'stuck' | 'air' | 'done'
 }
 
 export interface RunState {
@@ -66,34 +61,46 @@ export interface RunState {
   knife: Knife
   /** Per item: still whole, or cut. */
   cut: boolean[]
-  /** Still needed, per ticket line. */
-  left: number[]
-  mistakes: number
+  slices: number
+  points: number
+  /** Flips in a row that cut something (the current one included once it cuts). */
+  combo: number
+  bestCombo: number
+  /** Something was cut since the knife last landed. */
+  cutThisFlip: boolean
   perfects: number
   flips: number
   time: number
-  over: false | 'served' | 'ruined'
+  over: false | 'served' | 'fell'
   stars: number
+  /** Multiplier of the board the knife ended in (0 until then). */
+  board: number
   pendingTaps: number
   /** Share of an item's width that counts as a perfect (centre) cut: the knife's ability widens it. Perfects pay
-   * coins and never change stars, so the bot's proofs hold for every knife. */
+   * points and never change stars, so the bot's proofs hold for every knife. */
   perfectZone: number
 }
 
 const DOWN = -Math.PI / 2
 
-export function startRun(level: Level, perfectZone = PERFECT_ZONE): RunState {
+export const comboMultiplier = (combo: number) => Math.max(1, Math.min(COMBO_MAX, combo))
+
+export function startRun(level: Level, perfectZone = 0.34): RunState {
   return {
     level,
     knife: { x: 0, y: KNIFE.blade - KNIFE.sink, vx: 0, vy: 0, angle: DOWN, spin: 0, mode: 'stuck' },
     cut: level.items.map(() => false),
-    left: level.ticket.map((l) => l.count),
-    mistakes: 0,
+    slices: 0,
+    points: 0,
+    combo: 0,
+    bestCombo: 0,
+    cutThisFlip: false,
     perfects: 0,
     flips: 0,
     time: 0,
     over: false,
     stars: 0,
+    board: 0,
     pendingTaps: 0,
     perfectZone,
   }
@@ -104,11 +111,20 @@ export function tap(state: RunState): void {
   if (!state.over) state.pendingTaps = Math.min(state.pendingTaps + 1, 2)
 }
 
-/** Whether the ticket still wants this ingredient right now (the line it belongs to has some left). */
-export function wanted(state: RunState, ingredient: IngredientId): 'need' | 'extra' | 'foreign' {
-  const line = state.level.ticket.findIndex((l) => l.ingredient === ingredient)
-  if (line < 0) return 'foreign'
-  return state.left[line] > 0 ? 'need' : 'extra'
+/** Things to cut on the counter (every slab of every stack counts). */
+export const sliceable = (level: Level) => level.items.filter((i) => i.kind !== 'pan').length
+
+export function starsFor(slices: number, total: number): number {
+  const share = total ? slices / total : 1
+  return share >= STARS_AT[2] ? 3 : share >= STARS_AT[1] ? 2 : 1
+}
+
+const inGap = (level: Level, x: number) => level.gaps.some((g) => x > g.x0 && x < g.x1)
+
+/** The board under x past the finish line, or null before it. */
+export function boardAt(level: Level, x: number): number | null {
+  if (x < level.finishX) return null
+  return Math.min(level.boards.length - 1, Math.floor((x - level.finishX) / BOARD_WIDTH))
 }
 
 export function tip(k: Knife): { x: number; y: number } {
@@ -167,20 +183,6 @@ function bounce(k: Knife, liftTo: number, from: { y: number }): 'air' | 'rest' {
   return 'air'
 }
 
-function finish(state: RunState, events: RunEvent[]): void {
-  const missing = state.left.reduce((a, b) => a + b, 0)
-  const total = state.level.ticket.reduce((a, l) => a + l.count, 0)
-  const score = missing + state.mistakes
-  // Slips allowed grow with the order: three stars for (nearly) clean, two for a few slips, one for a dish with at
-  // least half of what was ordered. A 6-item order needs a clean run for three; a 28-item one allows four slips.
-  const three = Math.floor(total / 7)
-  const two = 2 + Math.floor(total / 4)
-  state.stars = score <= three ? 3 : score <= two ? 2 : missing * 2 <= total ? 1 : 0
-  state.over = 'served'
-  state.knife.mode = 'pot'
-  events.push({ type: 'served', stars: state.stars })
-}
-
 /**
  * Spin for a flip that comes down tip first: the knife turns forward about as fast as KNIFE.spin, rounded so that
  * it points straight down when its tip reaches the counter. Tap timing decides where it lands, not whether it
@@ -204,6 +206,7 @@ export function step(state: RunState): RunEvent[] {
   const events: RunEvent[] = []
   if (state.over) return events
   const k = state.knife
+  const level = state.level
   state.time += STEP
   if (state.pendingTaps > 0) {
     state.pendingTaps--
@@ -220,12 +223,12 @@ export function step(state: RunState): RunEvent[] {
   k.x += k.vx * STEP
   k.y += k.vy * STEP
   k.angle += k.spin * STEP
-
-  const level = state.level
-  // The pot: past its rim the knife drops in and the dish is served.
-  if (k.x >= level.potX - POT_REACH) {
-    finish(state, events)
-    return events
+  // The wall behind the last board.
+  const wall = level.finishX + level.boards.length * BOARD_WIDTH - 0.15
+  const t0 = tip(k)
+  if (t0.x > wall) {
+    k.x -= t0.x - wall
+    k.vx = 0
   }
 
   const t = tip(k)
@@ -235,74 +238,87 @@ export function step(state: RunState): RunEvent[] {
     const item = level.items[i]
     const x0 = item.x - item.w / 2
     const x1 = item.x + item.w / 2
+    const top = item.y0 + item.h
     // Food is a little easier to hit than its model is wide (a near miss still cuts); pans are not.
-    const reach = item.kind === 'food' ? CUT_REACH : 0
-    const hit = segmentHitsRect(k.x, k.y, t.x, t.y, x0 - reach, 0, x1 + reach, item.h)
+    const reach = item.kind === 'pan' ? 0 : CUT_REACH
+    const hit = segmentHitsRect(k.x, k.y, t.x, t.y, x0 - reach, item.y0, x1 + reach, top)
     if (hit !== null) {
       const at = { x: k.x + (t.x - k.x) * hit, y: k.y + (t.y - k.y) * hit }
       if (item.kind === 'pan') {
-        // Steel: the blade glances off.
+        // Steel: the blade glances off and the combo is gone.
         events.push({ type: 'bounce', metal: true })
-        bounce(k, item.h + 0.02, t)
+        if (state.combo > 0) events.push({ type: 'comboLost' })
+        state.combo = 0
+        state.cutThisFlip = false
+        bounce(k, top + 0.02, t)
         return events
       }
-      const ingredient = item.ingredient!
-      const verdict = wanted(state, ingredient)
-      const perfect = Math.abs(at.x - item.x) <= (state.perfectZone * item.w) / 2
-      state.cut[i] = true
-      if (verdict === 'need') {
-        const line = level.ticket.findIndex((l) => l.ingredient === ingredient)
-        state.left[line]--
-        if (perfect) state.perfects++
-        events.push({ type: 'cut', index: i, ingredient, verdict, perfect, at })
-        if (state.left[line] === 0) {
-          events.push({ type: 'lineDone', ingredient })
-          if (state.left.every((n) => n === 0)) events.push({ type: 'ticketDone' })
-        }
-      } else {
-        state.mistakes++
-        events.push({ type: 'cut', index: i, ingredient, verdict, perfect: false, at })
-        if (!level.forgiving && state.mistakes >= MISTAKES_TO_RUIN) {
-          state.over = 'ruined'
-          state.stars = 0
-          events.push({ type: 'ruined' })
-          return events
-        }
+      if (!state.cutThisFlip) {
+        state.cutThisFlip = true
+        state.combo++
+        state.bestCombo = Math.max(state.bestCombo, state.combo)
+        if (state.combo >= 2) events.push({ type: 'combo', combo: state.combo })
       }
+      const perfect = Math.abs(at.x - item.x) <= (state.perfectZone * item.w) / 2
+      const points = comboMultiplier(state.combo) + (perfect ? 1 : 0)
+      state.cut[i] = true
+      state.slices++
+      state.points += points
+      if (perfect) state.perfects++
+      events.push({ type: 'cut', index: i, perfect, combo: state.combo, points, at })
       continue
     }
     // The handle lands on top of something whole: it bounces off.
-    if (k.vy < 0 && b.x >= x0 && b.x <= x1 && b.y <= item.h && b.y > item.h - 0.25) {
+    if (k.vy < 0 && b.x >= x0 && b.x <= x1 && b.y <= top && b.y > top - 0.25) {
       events.push({ type: 'bounce', metal: item.kind === 'pan' })
-      bounce(k, item.h, b)
+      bounce(k, top, b)
       return events
     }
   }
 
-  // The counter.
+  // Over the sink there is nothing to land on.
+  if (k.y < FALL_BELOW) {
+    state.over = 'fell'
+    state.stars = 0
+    k.mode = 'done'
+    events.push({ type: 'fell' })
+    return events
+  }
+
+  // The counter (and the boards at the end). A knife whose balance point is over the sink drops in whole.
   const dirY = Math.sin(k.angle)
-  if (t.y <= 0 && k.vy < 0) {
+  if (inGap(level, k.x)) return events
+  if (t.y <= 0 && k.vy < 0 && !inGap(level, t.x)) {
     if (dirY <= KNIFE.stickBelow) {
       k.y += -KNIFE.sink - t.y
       k.vx = 0
       k.vy = 0
       k.spin = 0
       k.mode = 'stuck'
-      events.push({ type: 'stick', onBoard: false })
+      land(state, events, boardAt(level, t.x))
     } else {
       events.push({ type: 'bounce', metal: false })
-      bounce(k, 0.01, t)
+      if (bounce(k, 0.01, t) === 'rest') land(state, events, boardAt(level, k.x))
     }
-  } else if (b.y <= 0 && k.vy < 0) {
+  } else if (b.y <= 0 && k.vy < 0 && !inGap(level, b.x)) {
     events.push({ type: 'bounce', metal: false })
-    bounce(k, 0.01, b)
+    if (bounce(k, 0.01, b) === 'rest') land(state, events, boardAt(level, k.x))
   }
   return events
 }
 
-/** Total of each ingredient on the counter: for checking that a level can be finished. */
-export function itemsOf(level: Level, ingredient: IngredientId): number {
-  return level.items.filter((i) => i.kind === 'food' && i.ingredient === ingredient).length
+/** The knife is down: a flip that cut nothing ends the combo; on the boards the order is served. */
+function land(state: RunState, events: RunEvent[], board: number | null): void {
+  if (!state.cutThisFlip && state.combo > 0) {
+    state.combo = 0
+    events.push({ type: 'comboLost' })
+  }
+  state.cutThisFlip = false
+  events.push({ type: 'stick', board })
+  if (board === null) return
+  state.board = state.level.boards[board]
+  state.stars = starsFor(state.slices, sliceable(state.level))
+  state.over = 'served'
+  state.knife.mode = 'done'
+  events.push({ type: 'served', stars: state.stars, board: state.board })
 }
-
-export const sizeOf = (ingredient: IngredientId) => INGREDIENTS[ingredient]

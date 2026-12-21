@@ -8,7 +8,8 @@ import { humanRates, solve } from '../src/game/logic/bot.ts'
 import { DAILY_COUNT, dailyDifficulty, generate, LEVEL_COUNT } from '../src/game/logic/generate.ts'
 
 /** Share of three-star dishes the rough human should get, per kitchen; and the most dishes with no star. */
-const THREE = [0.45, 0.35, 0.3, 0.25, 0.2, 0.18]
+const THREE = [0.5, 0.42, 0.36, 0.3, 0.26, 0.22]
+/** Most runs lost down the sink. */
 const ZERO = [0.05, 0.08, 0.1, 0.12, 0.14, 0.15]
 
 const from = Number(process.env.FROM ?? 0)

@@ -1,126 +1,102 @@
-// The campaign recipe: 120 orders in six kitchens. Pure; tools/levels.ts runs it, checks every order with the
-// bot and writes src/content/levels.json.
-import { CHAPTERS, DISHES, INGREDIENTS, KITCHENS, LEVELS_PER_KITCHEN, type IngredientId } from '../../content/food.ts'
+// The campaign recipe: 120 orders. Pure; tools/levels.ts runs it, proves every order with the bot and writes
+// src/content/levels.json (and the daily pool, src/content/daily.json).
+import { CHAPTERS, DISHES, INGREDIENTS, KITCHENS, LEVELS_PER_KITCHEN, SLAB_WIDTH, SLABS, type IngredientId } from '../../content/food.ts'
+import { BOARDS } from './config.ts'
 import { createRng } from './rng.ts'
-import type { Level, Placed, TicketLine } from './run.ts'
+import type { Gap, Level, Placed } from './run.ts'
 
 /** Where a single flip from the start comes down (see run.test.ts). */
 export const FIRST_LANDING = 1.37
 
-/** Centre to centre after an item to cut (one flip), and after an item to skip (a second tap in the air carries
+/** Centre to centre after something cut (one flip), and after a pan or the sink (a second tap in the air carries
  * the knife over it to land about 2.3 m from the last cut). */
 const STEP_AFTER_CUT = 1.37
 const STEP_AFTER_SKIP = 0.95
 
 export const LEVEL_COUNT = CHAPTERS * LEVELS_PER_KITCHEN
 
-/** Difficulty knobs for order n (1-based). Each chapter of 20 adds one idea; inside a chapter it climbs and dips. */
-export function recipe(n: number) {
-  const k = Math.floor((n - 1) / LEVELS_PER_KITCHEN)
-  const i = (n - 1) % LEVELS_PER_KITCHEN
-  // A saw-tooth inside each kitchen: every 5th order is a breather.
-  const local = i / (LEVELS_PER_KITCHEN - 1)
-  const breather = i % 5 === 4
-  const d = Math.min(1, k / 5 + local * 0.35 - (breather ? 0.12 : 0))
-  return {
-    kitchen: k,
-    lines: n <= 2 ? 2 : n <= 6 ? 3 : d < 0.45 ? 3 : d < 0.75 ? 4 : 5,
-    // Counts per ticket line (Petr: the counter was too short): two of each at the start, up to four later.
-    minCount: n <= 6 ? 2 : d < 0.5 ? 2 : 3,
-    maxCount: n <= 2 ? 2 : n <= 6 ? 3 : 4,
-    // Items the ticket no longer needs (the same ingredient once its line is done): the core decision.
-    extras: n <= 1 ? 0 : n <= 4 ? 2 : Math.min(6, 2 + Math.round(d * 4)),
-    // Things that never belong in this dish (red from the start).
-    foreign: n <= 4 ? 0 : Math.min(5, 1 + Math.round(d * 4)),
-    // Steel pans the blade bounces off: from the third kitchen.
-    pans: k < 2 ? 0 : Math.min(3, 1 + Math.round(d * 2)),
-    // How far items stray from the flip rhythm (metres): later chapters ask for small timing adjustments.
-    wobble: 0.1 + d * 0.3,
-    forgiving: n <= 3,
-    // Kitchen 1 marks everything not to cut; kitchen 2 only foreign food (count the ticket yourself); then nothing.
-    marks: (n <= LEVELS_PER_KITCHEN ? 'all' : n <= 2 * LEVELS_PER_KITCHEN ? 'foreign' : 'none') as Level['marks'],
-  }
-}
-
-function shuffle<T>(list: T[], rnd: () => number): T[] {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1))
-    ;[list[i], list[j]] = [list[j], list[i]]
-  }
-  return list
-}
-
 /** Daily specials: a pool built once (tools/levels.ts daily); the day picks one in turn. Difficulty of mid-campaign
- * orders (35–74), the kitchen in turn, marks only foreign food. */
+ * orders (35–74), the kitchen in turn. */
 export const DAILY_COUNT = 28
 export const dailyDifficulty = (i: number) => 35 + ((i * 11) % 40)
+
+/** Difficulty knobs for order n (1-based): longer counters, taller stacks, then pans and the sink. Every fifth order
+ * is a breather. */
+export function recipe(n: number) {
+  const i = (n - 1) % LEVELS_PER_KITCHEN
+  const breather = i % 5 === 4
+  const d = Math.max(0, Math.min(1, (n - 1) / (LEVEL_COUNT - 1) - (breather ? 0.08 : 0)))
+  return {
+    features: n <= 2 ? 6 : Math.min(26, 8 + Math.floor(d * 18)),
+    // Stacks: how many layers at most, and how often a stack rather than a single piece of food.
+    maxLayers: n <= 2 ? 3 : Math.min(8, 3 + Math.round(d * 5)),
+    stackShare: n <= 2 ? 0.5 : 0.55 + d * 0.2,
+    // Steel pans to hop over (a second tap in the air), from order 4; the sink, from order 10.
+    pans: n < 4 ? 0 : 0.12 + d * 0.1,
+    gaps: n < 10 ? 0 : 0.08 + d * 0.12,
+    // How far features stray from the flip rhythm (metres): later orders ask for small timing adjustments.
+    wobble: 0.1 + d * 0.3,
+  }
+}
+
+type Feature = { kind: 'food'; ingredient: IngredientId } | { kind: 'stack'; layers: number } | { kind: 'pan' } | { kind: 'gap' }
 
 /** Order n with a variant seed (the build tries seeds until the bot proves the order). With `daily` it is the
  * daily special number `daily` instead, at the difficulty of order n. */
 export function generate(n: number, variant = 0, daily?: number): Level {
   const r = recipe(n)
-  if (daily !== undefined) r.marks = 'foreign'
-  // A different kitchen every order (Petr: change the scene after each round); difficulty follows the chapter.
+  // A different kitchen every order (Petr: change the scene after each round).
   const kitchen = KITCHENS[(daily ?? n - 1) % KITCHENS.length]
   const rnd = createRng(n * 7919 + variant * 104729 + 17 + (daily === undefined ? 0 : 7_000_003 * (daily + 1)))
-  const dish = DISHES[kitchen.dishes[Math.floor(rnd() * kitchen.dishes.length)]]
-  const uses = shuffle([...dish.uses], rnd).slice(0, Math.min(r.lines, dish.uses.length))
-  const ticket: TicketLine[] = uses.map((ingredient) => ({ ingredient, count: r.minCount + Math.floor(rnd() * (r.maxCount - r.minCount + 1)) }))
+  const pool = [...new Set(kitchen.dishes.flatMap((d) => DISHES[d].uses))]
+  const slabs = kitchen.slabs
 
-  const needed: IngredientId[] = ticket.flatMap((l) => Array.from({ length: l.count }, () => l.ingredient))
-  const extras: IngredientId[] = Array.from({ length: r.extras }, () => uses[Math.floor(rnd() * uses.length)])
-  const foreign: IngredientId[] = Array.from({ length: r.foreign }, () => dish.foreign[Math.floor(rnd() * dish.foreign.length)])
-
-  // The first item is always one to cut. An extra comes after at least one of its kind, so it really is "one too many".
-  const order: { kind: 'food' | 'pan'; ingredient?: IngredientId; skip?: boolean }[] = shuffle(
-    [...needed.slice(1).map((ingredient) => ({ kind: 'food' as const, ingredient })), ...foreign.map((ingredient) => ({ kind: 'food' as const, ingredient, skip: true }))],
-    rnd,
-  )
-  order.unshift({ kind: 'food', ingredient: needed[0] })
-  for (const extra of extras) {
-    const firstOfKind = order.findIndex((o) => o.ingredient === extra)
-    const lastOfKind = order.map((o) => o.ingredient).lastIndexOf(extra)
-    const from = Math.max(firstOfKind, lastOfKind) + 1
-    const at = from + Math.floor(rnd() * (order.length - from + 1))
-    order.splice(at, 0, { kind: 'food', ingredient: extra, skip: true })
+  const features: Feature[] = []
+  for (let f = 0; f < r.features; f++) {
+    const previous = features[f - 1]
+    const canSkip = f > 0 && f < r.features - 1 && previous.kind !== 'pan' && previous.kind !== 'gap'
+    const roll = rnd()
+    if (canSkip && roll < r.gaps) features.push({ kind: 'gap' })
+    else if (canSkip && roll < r.gaps + r.pans) features.push({ kind: 'pan' })
+    else if (rnd() < r.stackShare) features.push({ kind: 'stack', layers: 2 + Math.floor(rnd() * (r.maxLayers - 1)) })
+    else features.push({ kind: 'food', ingredient: pool[Math.floor(rnd() * pool.length)] })
   }
-  for (let p = 0; p < r.pans; p++) order.splice(2 + Math.floor(rnd() * (order.length - 1)), 0, { kind: 'pan', skip: true })
 
-  // Never two things to skip in a row: one extra tap in the air carries the knife over one item, not two.
-  for (let i = 1; i < order.length - 1; i++) {
-    if (order[i].skip && order[i + 1].skip) {
-      const next = order.findIndex((o, j) => j > i + 1 && !o.skip)
-      if (next < 0) {
-        order.splice(i + 1, 1)
-        i--
-      } else {
-        const [moved] = order.splice(i + 1, 1)
-        order.splice(next, 0, moved)
-      }
-    }
-  }
-  if (order.length && order[order.length - 1].skip) order.pop()
-
-  // Items sit one flip apart, so a tap per item cuts them in turn; after something to skip the next one is a
-  // little closer, where a second tap in the air comes down.
   const items: Placed[] = []
+  const gaps: Gap[] = []
   let x = FIRST_LANDING
-  order.forEach((o, i) => {
-    const size = o.kind === 'pan' ? { w: 0.9, h: 0.16 } : INGREDIENTS[o.ingredient!]
-    if (i > 0) x += (order[i - 1].skip ? STEP_AFTER_SKIP : STEP_AFTER_CUT) + (rnd() - 0.5) * r.wobble
-    items.push({ kind: o.kind, ingredient: o.ingredient, x: round(x), w: size.w, h: size.h })
+  features.forEach((feature, i) => {
+    const prev = features[i - 1]
+    if (i > 0) x += (prev.kind === 'pan' || prev.kind === 'gap' ? STEP_AFTER_SKIP : STEP_AFTER_CUT) + (rnd() - 0.5) * r.wobble
+    const at = round(x)
+    if (feature.kind === 'food') {
+      const size = INGREDIENTS[feature.ingredient]
+      items.push({ kind: 'food', ingredient: feature.ingredient, x: at, w: size.w, y0: 0, h: size.h })
+    } else if (feature.kind === 'stack') {
+      // One kind per stack, now and then two kinds alternating (a club sandwich of steak and cheese).
+      const a = slabs[Math.floor(rnd() * slabs.length)]
+      const b = rnd() < 0.3 ? slabs[Math.floor(rnd() * slabs.length)] : a
+      let y = 0
+      for (let l = 0; l < feature.layers; l++) {
+        const slab = SLABS[l % 2 === 0 ? a : b]
+        items.push({ kind: 'slab', slab: slab.id, x: at, w: SLAB_WIDTH, y0: round(y), h: slab.h })
+        y += slab.h
+      }
+    } else if (feature.kind === 'pan') {
+      items.push({ kind: 'pan', x: at, w: 0.9, y0: 0, h: 0.16 })
+    } else {
+      // The sink: wide enough that a single flip drops in, narrow enough to spare the food either side.
+      gaps.push({ x0: round(at - 0.55), x1: round(at + 0.48) })
+    }
   })
-  x += 0.6
   return {
     id: daily === undefined ? `o${n}` : `d${daily}`,
     n,
     kitchen: kitchen.id,
-    dish: dish.id,
-    ticket,
     items,
-    potX: round(x + 1.6),
-    forgiving: r.forgiving,
-    marks: r.marks,
+    gaps,
+    finishX: round(x + 0.75),
+    boards: BOARDS,
   }
 }
 

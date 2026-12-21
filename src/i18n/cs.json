@@ -1,6 +1,6 @@
 {
-  "title": "Cut to Order",
-  "tagline": "Přetoč nůž. Krájej jen to, co chce lístek.",
+  "title": "Chop Stack",
+  "tagline": "Přehazuj nůž. Krájej stohy. Dopadni na ×10.",
   "play": "Hrát",
   "continue": "Objednávka {n}",
   "kitchens": "Objednávky",
@@ -93,5 +93,16 @@
   "dailyHint": "Denní menu: každý den nové jídlo.",
   "sharpBonus": "Perfektní řez +{n} %",
   "starterKnife": "Spolehlivý začátečník",
-  "doubleCoins": "Dvojnásobek mincí (reklama)"
+  "doubleCoins": "Dvojnásobek mincí (reklama)",
+  "hintSink": "Pozor na dřez! Ťukni ještě jednou ve vzduchu a přeskoč ho.",
+  "hintPan": "Ocelová pánev: ťukni ještě jednou ve vzduchu a přeskoč ji.",
+  "clang": "Cink!",
+  "combo": "Kombo",
+  "fell": "Do dřezu!",
+  "fellBody": "Nůž spadl do dřezu. Zkus to znovu — dvě ťuknutí dřez přeskočí.",
+  "perfectOrder": "Čistý řez!",
+  "sliced": "Nakrájeno",
+  "points": "Body",
+  "board": "Prkénko",
+  "bestCombo": "Nejlepší kombo: {n} skoků v řadě"
 }

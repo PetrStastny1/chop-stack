@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const SAVE = 'cut-to-order.save.v1'
+const SAVE = 'chop-stack.save.v1'
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = []
@@ -19,11 +19,11 @@ async function open(page: Page, save?: object): Promise<void> {
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { cut: { state: () => Record<string, unknown> } }).cut.state())
 
-test('first minute: Play opens order 1 with its ticket and the tap hint; a tap flips the knife; the served order pays and opens order 2', async ({ page }) => {
+test('first minute: Play opens order 1 with its scoreboard and the tap hint; a tap flips the knife; the finished order pays and opens order 2', async ({ page }) => {
   const errors = watchErrors(page)
   await open(page)
   await page.getByTestId('play').click()
-  await expect(page.getByTestId('ticket')).toBeVisible()
+  await expect(page.getByTestId('scoreboard')).toBeVisible()
   await expect(page.getByTestId('hint')).toContainText('Tap to flip')
   await page.keyboard.press('Space')
   await expect.poll(async () => (await state(page))?.flips).toBe(1)
@@ -31,9 +31,10 @@ test('first minute: Play opens order 1 with its ticket and the tap hint; a tap f
   await page.evaluate(() => (window as unknown as { cut: { autoplay: (n: number) => void } }).cut.autoplay(1))
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 40_000 })
   await expect(page.locator('.star.on')).toHaveCount(3)
+  await expect(page.getByTestId('tally')).toContainText('×')
   await expect(page.getByTestId('reward')).toContainText('+')
   await page.getByTestId('next').click()
-  await expect(page.getByTestId('ticket')).toContainText('Order 2')
+  await expect(page.getByTestId('scoreboard')).toContainText('Order 2')
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE)
   expect(saved.open).toBe(2)
   expect(saved.coins).toBeGreaterThan(0)
@@ -73,7 +74,7 @@ test('kitchens and knives: an open order starts from the map; a knife is bought 
   await expect(page.getByTestId('kitchens-screen')).toBeVisible()
   await expect(page.locator('.node.locked').first()).toBeDisabled()
   await page.locator('[data-action="open"][data-n="2"]').click()
-  await expect(page.getByTestId('ticket')).toContainText('Order 2')
+  await expect(page.getByTestId('scoreboard')).toContainText('Order 2')
   await page.getByTestId('pause').click()
   await page.locator('[data-action="home"]').click()
   await page.getByTestId('knives').click()
@@ -83,15 +84,15 @@ test('kitchens and knives: an open order starts from the map; a knife is bought 
   expect(saved).toMatchObject({ coins: 250, knife: 'cleaver', knives: ['chef', 'cleaver'] })
 })
 
-test('a phone held upright: tapping the counter flips the knife and the ticket stays readable', async ({ browser }) => {
+test('a phone held upright: tapping the counter flips the knife and the scoreboard stays on screen', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const page = await context.newPage()
   await open(page)
   await page.getByTestId('play').tap()
   await page.tap('#stage', { position: { x: 200, y: 700 } })
   await expect.poll(async () => (await state(page))?.flips).toBe(1)
-  const box = await page.getByTestId('ticket').boundingBox()
-  expect(box!.width).toBeGreaterThan(180)
+  const box = await page.getByTestId('scoreboard').boundingBox()
+  expect(box!.width).toBeGreaterThan(150)
   expect(box!.x).toBeGreaterThanOrEqual(0)
   expect(box!.x + box!.width).toBeLessThanOrEqual(390)
   await context.close()
@@ -103,7 +104,7 @@ test('daily special: the title offers it with its coins; serving it pays once, s
   await expect(page.getByTestId('daily')).toContainText('Daily special')
   await expect(page.getByTestId('daily')).toContainText('+40')
   await page.evaluate(() => (window as unknown as { cut: { autoplayDaily: () => void } }).cut.autoplayDaily())
-  await expect(page.getByTestId('ticket')).toContainText('Daily special')
+  await expect(page.getByTestId('scoreboard')).toContainText('Daily special')
   await expect(page.getByTestId('result')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByTestId('reward')).toContainText('+40')
   await expect(page.getByTestId('result')).toContainText('Streak: 1')

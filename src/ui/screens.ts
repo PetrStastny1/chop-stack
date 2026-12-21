@@ -1,5 +1,5 @@
 // Menus as HTML strings: title, kitchens map, knife shop and the sheets (pause, settings, result).
-import { DISHES, KITCHENS, LEVELS_PER_KITCHEN, type DishId } from '../content/food.ts'
+import { DISHES, KITCHENS, LEVELS_PER_KITCHEN } from '../content/food.ts'
 import { LEVEL_COUNT } from '../game/logic/generate.ts'
 import { KNIVES, totalStars, type Progress } from '../game/logic/progress.ts'
 import { t } from '../i18n/index.ts'
@@ -21,7 +21,7 @@ export function titleScreen(progress: Progress, daily: DailyModel): string {
   return `<main class="screen title-screen" data-testid="title">
     <div class="topbar">${coinPill(progress.coins)}<div class="spacer"></div>
       <button class="round" data-action="settings" data-testid="open-settings" aria-label="${t('settings')}">${icon('settings')}</button></div>
-    <div class="logo"><h1>Cut to<span>Order</span></h1><p>${t('tagline')}</p></div>
+    <div class="logo"><h1>Chop<span>Stack</span></h1><p>${t('tagline')}</p></div>
     <div class="menu">
       <button class="btn primary hero" data-action="play" data-testid="play">${icon('play')} ${progress.open > 1 ? t('continue', { n: next }) : t('play')}</button>
       <div class="row">
@@ -110,37 +110,45 @@ export interface ResultModel {
   n: number
   /** A daily special: its own heading, no next order. */
   daily?: { streak: number; paid: boolean }
-  dish: DishId
   stars: number
-  ruined: boolean
+  /** The knife went down the sink. */
+  fell: boolean
+  points: number
+  board: number
+  slices: number
+  total: number
+  bestCombo: number
   coins: number
   firstClear: boolean
   hasNext: boolean
-  lines: { model: string; done: number; count: number }[]
-  mistakes: number
-  /** Full Launch only: watch an ad to double the coins of this dish. */
+  /** Full Launch only: watch an ad to double the coins of this order. */
   canDouble?: boolean
 }
 
-export function resultSheet(m: ResultModel, thumbs: Map<string, string>): string {
-  const failed = m.ruined || m.stars === 0
-  const title = m.ruined ? t('ruined') : m.stars === 0 ? t('notEnough') : t('served')
-  const body = m.ruined ? `<p>${t('ruinedBody')}</p>` : m.stars === 0 ? `<p>${t('notEnoughBody')}</p>` : ''
+export function resultSheet(m: ResultModel): string {
+  const failed = m.fell
+  const title = m.fell ? t('fell') : m.stars >= 3 ? t('perfectOrder') : t('served')
+  const body = m.fell ? `<p>${t('fellBody')}</p>` : ''
   const stars = `<div class="stars" aria-label="${m.stars}/3">${[1, 2, 3].map((s) => `<i class="star${s <= m.stars ? ' on' : ''}" style="animation-delay:${250 + s * 160}ms"></i>`).join('')}</div>`
-  const lines = `<div class="result-lines">${m.lines.map((l) => `<div class="line${l.done >= l.count ? ' done' : ''}"><img alt="" src="${thumbs.get(l.model) ?? ''}"><span>${l.done}/${l.count}</span></div>`).join('')}</div>`
+  const tally = failed
+    ? ''
+    : `<div class="tally" data-testid="tally">
+        <div><small>${t('sliced')}</small><b>${m.slices}/${m.total}</b></div>
+        <div><small>${t('points')}</small><b>${m.points}</b></div>
+        <div class="mult"><small>${t('board')}</small><b>×${m.board}</b></div>
+      </div>${m.bestCombo >= 3 ? `<p class="best-combo">${icon('flame')} ${t('bestCombo', { n: m.bestCombo })}</p>` : ''}`
   const note = m.daily ? (m.daily.paid ? `<p>${t('dailyPaid', { n: m.daily.streak })}</p>` : failed ? '' : `<p>${t('dailyAgain')}</p>`) : m.firstClear ? `<p>${t('firstClear')}</p>` : ''
   const double = m.canDouble && m.coins > 0 ? `<button class="btn teal" data-action="double" data-testid="double">${icon('play')} ${t('doubleCoins')}</button>` : ''
   const reward = (m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+<span data-reward>${m.coins}</span></div>` : '') + note + double
   const primary = m.daily && !failed
     ? `<button class="btn primary big" data-action="play" data-testid="next">${icon('play')} ${t('backToOrders')}</button>`
     : failed
-    ? `<button class="btn primary big" data-action="retry" data-testid="retry">${icon('rotateCcw')} ${t('retry')}</button>`
-    : m.hasNext
-      ? `<button class="btn primary big" data-action="next" data-testid="next">${t('next')} ${icon('chevronRight')}</button>`
-      : `<button class="btn primary big" data-action="kitchens">${icon('map')} ${t('kitchens')}</button>`
+      ? `<button class="btn primary big" data-action="retry" data-testid="retry">${icon('rotateCcw')} ${t('retry')}</button>`
+      : m.hasNext
+        ? `<button class="btn primary big" data-action="next" data-testid="next">${t('next')} ${icon('chevronRight')}</button>`
+        : `<button class="btn primary big" data-action="kitchens">${icon('map')} ${t('kitchens')}</button>`
   return `<div class="sheet-layer" data-layer><div class="sheet" data-testid="result">${m.daily ? `<div class="sheet-kicker">${icon('calendarDays')} ${t('daily')}</div>` : ''}<div class="ribbon ${failed ? '' : 'good'}">${title}</div>
-    <div class="result-dish"><img alt="${t(`dish.${m.dish}`)}" src="${thumbs.get(DISHES[m.dish].model) ?? ''}" style="${failed ? 'filter:grayscale(.8) brightness(.9)' : ''}"></div>
-    ${stars}${body}${lines}${reward}
+    ${stars}${body}${tally}${reward}
     <div class="actions">${primary}
       <div class="split"><button class="btn ghost" data-action="${failed ? 'kitchens' : 'retry'}">${failed ? `${icon('map')} ${t('kitchens')}` : `${icon('rotateCcw')} ${t('replay')}`}</button><button class="btn ghost" data-action="home">${icon('house')} ${t('home')}</button></div>
     </div></div></div>`
