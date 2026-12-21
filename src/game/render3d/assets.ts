@@ -1,8 +1,9 @@
 // Loads the packed models (public/models) once and hands out fitted clones.
 import { AnimationClip, Box3, Group, Mesh, MeshStandardMaterial, Object3D, SRGBColorSpace, Vector3, type Material } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import chefUrl from '../../models/chef.glb?inline'
+import foodUrl from '../../models/food.glb?inline'
 
 export interface Assets {
   /** A fresh copy of a Kenney model, its base on y = 0 and centred in x and z. */
@@ -14,10 +15,19 @@ export interface Assets {
   foodMaterial: MeshStandardMaterial
 }
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+// Plain glTF (quantized, no meshopt): no WebAssembly decoder, so it also runs where wasm is not allowed.
+const loader = new GLTFLoader()
 
-export async function loadAssets(base = './models/'): Promise<Assets> {
-  const [food, chef] = await Promise.all([loader.loadAsync(`${base}food.glb`), loader.loadAsync(`${base}chef.glb`)])
+/** The models ship inside the script as base64 data URLs (one file to serve, works in sandboxed frames). */
+function bytes(dataUrl: string): ArrayBuffer {
+  const text = atob(dataUrl.slice(dataUrl.indexOf(',') + 1))
+  const out = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i)
+  return out.buffer
+}
+
+export async function loadAssets(): Promise<Assets> {
+  const [food, chef] = await Promise.all([loader.parseAsync(bytes(foodUrl), ''), loader.parseAsync(bytes(chefUrl), '')])
   const sources = new Map<string, Object3D>()
   let foodMaterial: MeshStandardMaterial | null = null
   for (const child of food.scene.children) {

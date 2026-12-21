@@ -328,6 +328,7 @@ document.addEventListener('visibilitychange', () => {
 })
 
 function resize(): void {
+  if (!renderer || !kitchen) return
   const w = innerWidth
   const h = innerHeight
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))

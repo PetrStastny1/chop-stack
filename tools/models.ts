@@ -1,10 +1,10 @@
-// Packs the models the game uses into public/models/: food.glb (Kenney Food Kit, CC0: every ingredient, dish and
+// Packs the models the game uses into src/models/ (bundled into the script as base64): food.glb (Kenney Food Kit, CC0: every ingredient, dish and
 // kitchen prop as a named root node, one shared colour map) and chef.glb (Quaternius Male_Shirt, CC0, exported
 // from FBX by tools/sheet/fbx-run.ts). Sources live outside the repo; see THIRD_PARTY_NOTICES.md.
 // Usage: npm run models  (KENNEY=/home/claude/assets-kenney-food CHEF=/tmp/chef-raw.glb)
 import { Document, NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { dedup, mergeDocuments, meshopt, prune, quantize, resample, unpartition } from '@gltf-transform/functions'
+import { dedup, mergeDocuments, prune, quantize, resample, unpartition } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { DISHES, INGREDIENTS } from '../src/content/food.ts'
 
@@ -34,12 +34,12 @@ for (const name of names) {
   scene.addChild(root)
   for (const s of food.getRoot().listScenes()) if (s !== scene) s.dispose()
 }
-await food.transform(unpartition(), dedup(), prune(), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
-await io.write('public/models/food.glb', food)
+await food.transform(unpartition(), dedup(), prune(), quantize())
+await io.write('src/models/food.glb', food)
 console.log(`food.glb: ${names.length} models`)
 
 const chef = await io.read(CHEF)
 for (const animation of chef.getRoot().listAnimations()) animation.setName(animation.getName().replace('HumanArmature|Man_', '').toLowerCase())
-await chef.transform(resample(), dedup(), prune(), quantize(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
-await io.write('public/models/chef.glb', chef)
+await chef.transform(resample(), dedup(), prune(), quantize())
+await io.write('src/models/chef.glb', chef)
 console.log(`chef.glb: ${chef.getRoot().listAnimations().map((a) => a.getName()).join(', ')}`)
