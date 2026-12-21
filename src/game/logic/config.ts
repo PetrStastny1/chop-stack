@@ -30,6 +30,9 @@ export const KNIFE = {
 /** A cut within this share of the item's half width from its centre counts as perfect. */
 export const PERFECT_ZONE = 0.34
 
+/** Food counts as hit this far beyond its sides (metres). */
+export const CUT_REACH = 0.1
+
 /** Wrong cuts (foreign item or one the ticket no longer needs) before the dish is ruined. */
 export const MISTAKES_TO_RUIN = 3
 

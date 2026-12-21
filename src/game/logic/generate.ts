@@ -27,9 +27,13 @@ export function recipe(n: number) {
     foreign: n <= 4 ? 0 : Math.min(4, 1 + Math.round(d * 3)),
     // Steel pans the blade bounces off: from the third kitchen.
     pans: k < 2 ? 0 : Math.min(3, 1 + Math.round(d * 2)),
-    gapMin: Math.max(0.38, 1.0 - d * 0.6),
-    gapMax: Math.max(0.9, 1.9 - d * 0.8),
+    gapMin: Math.max(0.5, 1.0 - d * 0.5),
+    gapMax: Math.max(1.0, 1.9 - d * 0.7),
+    // Room after something to skip, so a jump over it can come down before the next thing to cut.
+    skipRoom: Math.max(0.7, 1.3 - d * 0.5),
     forgiving: n <= 3,
+    // Kitchen 1 marks everything not to cut; kitchen 2 only foreign food (count the ticket yourself); then nothing.
+    marks: (n <= LEVELS_PER_KITCHEN ? 'all' : n <= 2 * LEVELS_PER_KITCHEN ? 'foreign' : 'none') as Level['marks'],
   }
 }
 
@@ -55,8 +59,8 @@ export function generate(n: number, variant = 0): Level {
   const foreign: IngredientId[] = Array.from({ length: r.foreign }, () => dish.foreign[Math.floor(rnd() * dish.foreign.length)])
 
   // The first item is always one to cut. An extra comes after at least one of its kind, so it really is "one too many".
-  const order: { kind: 'food' | 'pan'; ingredient?: IngredientId }[] = shuffle(
-    [...needed.slice(1), ...foreign].map((ingredient) => ({ kind: 'food' as const, ingredient })),
+  const order: { kind: 'food' | 'pan'; ingredient?: IngredientId; skip?: boolean }[] = shuffle(
+    [...needed.slice(1).map((ingredient) => ({ kind: 'food' as const, ingredient })), ...foreign.map((ingredient) => ({ kind: 'food' as const, ingredient, skip: true }))],
     rnd,
   )
   order.unshift({ kind: 'food', ingredient: needed[0] })
@@ -65,9 +69,9 @@ export function generate(n: number, variant = 0): Level {
     const lastOfKind = order.map((o) => o.ingredient).lastIndexOf(extra)
     const from = Math.max(firstOfKind, lastOfKind) + 1
     const at = from + Math.floor(rnd() * (order.length - from + 1))
-    order.splice(at, 0, { kind: 'food', ingredient: extra })
+    order.splice(at, 0, { kind: 'food', ingredient: extra, skip: true })
   }
-  for (let p = 0; p < r.pans; p++) order.splice(2 + Math.floor(rnd() * (order.length - 1)), 0, { kind: 'pan' })
+  for (let p = 0; p < r.pans; p++) order.splice(2 + Math.floor(rnd() * (order.length - 1)), 0, { kind: 'pan', skip: true })
 
   const items: Placed[] = []
   // The first item sits right where the first flip comes down, so the very first tap cuts it.
@@ -76,7 +80,7 @@ export function generate(n: number, variant = 0): Level {
     const size = o.kind === 'pan' ? { w: 0.9, h: 0.16 } : INGREDIENTS[o.ingredient!]
     x += size.w / 2
     items.push({ kind: o.kind, ingredient: o.ingredient, x: round(x), w: size.w, h: size.h })
-    x += size.w / 2 + r.gapMin + rnd() * (r.gapMax - r.gapMin)
+    x += size.w / 2 + r.gapMin + rnd() * (r.gapMax - r.gapMin) + (o.skip ? r.skipRoom : 0)
   }
   return {
     id: `o${n}`,
@@ -87,6 +91,7 @@ export function generate(n: number, variant = 0): Level {
     items,
     potX: round(x + 1.6),
     forgiving: r.forgiving,
+    marks: r.marks,
   }
 }
 

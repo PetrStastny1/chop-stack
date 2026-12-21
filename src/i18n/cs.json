@@ -21,7 +21,7 @@
   "notEnough": "Skoro",
   "notEnoughBody": "Pro hvězdy nakrájej všechno z lístku.",
   "tapToFlip": "Ťukni a nůž se přetočí",
-  "skipRed": "Červený okraj = nekrájet. Přeskoč to!",
+  "skipRed": "Červený křížek = nekrájet. Ťukni znovu ve vzduchu a přeskoč to!",
   "ticketHint": "Krájej jen to, co chce lístek",
   "perfect": "Perfektní!",
   "extra": "To už není potřeba!",
@@ -63,5 +63,7 @@
   "wrongCuts": "Špatné řezy",
   "loading": "Připravuju kuchyni…",
   "coinsEarned": "+{n} mincí",
-  "firstClear": "Bonus za první podání"
+  "firstClear": "Bonus za první podání",
+  "hintCount": "Teď počítej sám: co je navíc, už nemá křížek",
+  "hintRead": "Čti lístek: nic už není označené"
 }

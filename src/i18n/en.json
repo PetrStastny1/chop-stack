@@ -21,7 +21,7 @@
   "notEnough": "Not quite",
   "notEnoughBody": "Cut everything on the ticket for stars.",
   "tapToFlip": "Tap to flip the knife",
-  "skipRed": "Red edge = don't cut it. Flip over it!",
+  "skipRed": "Red X = don't cut it. Tap again in the air to jump over!",
   "ticketHint": "Cut only what the ticket asks for",
   "perfect": "Perfect!",
   "extra": "Not needed!",
@@ -63,5 +63,7 @@
   "wrongCuts": "Wrong cuts",
   "loading": "Loading the kitchen…",
   "coinsEarned": "+{n} coins",
-  "firstClear": "First serve bonus"
+  "firstClear": "First serve bonus",
+  "hintCount": "Count yourself now: extra food has no red X",
+  "hintRead": "Read the ticket: nothing is marked any more"
 }

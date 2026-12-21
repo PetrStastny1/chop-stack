@@ -45,6 +45,16 @@ let acc = 0
 let last = 0
 let started = false
 let streak = 0
+/** A short hit-stop after a perfect cut: the run waits, the picture keeps moving. */
+let freeze = 0
+const flashEl = document.getElementById('flash')!
+
+function flash(kind: 'good' | 'bad'): void {
+  if (!progress.settings.shake) return
+  flashEl.className = ''
+  void flashEl.offsetWidth
+  flashEl.className = kind
+}
 
 function persist(): void {
   saveProgress(progress)
@@ -70,7 +80,9 @@ function startLevel(n: number): void {
   kitchen.setup(run)
   screenEl.innerHTML = ''
   hud.show(run, progress.coins)
-  hud.setHint(level.n <= 2 ? t('tapToFlip') : null)
+  // Orders 1–2 teach the tap; the first order of kitchens 2 and 3 says what the counter stops marking.
+  const first = (level.n - 1) % 20 === 0
+  hud.setHint(level.n <= 2 ? t('tapToFlip') : first && level.marks === 'foreign' ? t('hintCount') : first && level.marks === 'none' ? t('hintRead') : null, first && level.n > 20 ? 'red' : 'tap')
 }
 
 function startDemo(): void {
@@ -86,7 +98,7 @@ function onEvents(events: RunEvent[]): void {
   const pops = kitchen.react(run, events)
   if (demo) return
   for (const p of pops) {
-    const text = p.text === 'perfect' ? t('perfect') : p.text === 'extra' ? t('extra') : t('foreign')
+    const text = p.text === 'perfect' ? (streak >= 1 ? `${t('perfect')} ×${streak + 1}` : t('perfect')) : p.text === 'extra' ? t('extra') : t('foreign')
     hud.pop(p.x, p.y, text, p.kind)
   }
   for (const e of events) {
@@ -96,12 +108,16 @@ function onEvents(events: RunEvent[]): void {
         started = true
         platform.gameplayStart()
       }
-      if (run.level.n <= 2 && run.flips >= 2) hud.setHint(null)
+      if ((run.level.n <= 2 || (run.level.n - 1) % 20 === 0) && run.flips >= 3) hud.setHint(null)
     } else if (e.type === 'cut') {
       const texture = INGREDIENTS[e.ingredient].texture
       if (e.verdict === 'need') {
         streak = e.perfect ? streak + 1 : 0
         sound.chop(texture, e.perfect, streak)
+        if (e.perfect) {
+          freeze = 0.06
+          flash('good')
+        }
         const line = run.level.ticket.findIndex((l) => l.ingredient === e.ingredient)
         hud.fly(kitchen.toScreen(e.at.x, e.at.y, 0), INGREDIENTS[e.ingredient].model, line)
         if (navigator.vibrate && progress.settings.shake) navigator.vibrate(e.perfect ? 18 : 10)
@@ -110,12 +126,13 @@ function onEvents(events: RunEvent[]): void {
         sound.chop(texture, false, 0)
         sound.wrong()
         hud.shakeTicket()
+        flash('bad')
         if (navigator.vibrate && progress.settings.shake) navigator.vibrate([20, 40, 30])
       }
     } else if (e.type === 'lineDone') {
       sound.tick()
       // The first time something turns red, say what red means.
-      if (run.level.n <= 6 && run.level.items.some((it, i) => !run!.cut[i] && it.ingredient === e.ingredient)) hud.setHint(t('skipRed'), 'red')
+      if (run.level.n <= 6 && run.level.marks === 'all' && run.level.items.some((it, i) => !run!.cut[i] && it.ingredient === e.ingredient)) hud.setHint(t('skipRed'), 'red')
     } else if (e.type === 'stick') {
       sound.stick()
     } else if (e.type === 'bounce') {
@@ -347,7 +364,8 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   if (!run) return
-  if (!paused) {
+  if (freeze > 0) freeze -= dt
+  else if (!paused) {
     acc += dt
     while (acc >= STEP) {
       acc -= STEP

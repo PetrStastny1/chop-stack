@@ -38,6 +38,7 @@ import { KNIFE } from '../logic/config.ts'
 import { wanted, type Knife, type RunEvent, type RunState } from '../logic/run.ts'
 import type { KnifeLook } from '../logic/progress.ts'
 import { ownMaterials, type Assets } from './assets.ts'
+import { Effects } from './effects.ts'
 
 const BOARD_FRONT = 0.62
 const BOARD_BACK = -0.62
@@ -67,11 +68,6 @@ interface Piece {
   local: Plane
 }
 
-interface Drop {
-  mesh: Mesh
-  vel: Vector3
-  life: number
-}
 
 function woodTexture(): CanvasTexture {
   const c = document.createElement('canvas')
@@ -176,11 +172,10 @@ export class Kitchen {
   private readonly sun = new DirectionalLight('#fff0d6', 2.9)
   private readonly level = new Group()
   private readonly knife = new Group()
-  private readonly trail: Mesh[] = []
+  private readonly fx: Effects
+  private steamTime = 0
   private items: ItemView[] = []
   private pieces: Piece[] = []
-  private drops: Drop[] = []
-  private readonly dropGeometry = new SphereGeometry(0.035, 6, 4)
   private chef: { root: Group; mixer: AnimationMixer; actions: Record<string, AnimationAction>; current: string; x: number } | null = null
   private pot = new Group()
   private dish: Group | null = null
@@ -220,13 +215,7 @@ export class Kitchen {
     this.scene.add(this.sun, this.sun.target, this.level)
 
     this.scene.add(this.knife)
-    const trailMaterial = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false })
-    for (let i = 0; i < 10; i++) {
-      const m = new Mesh(new SphereGeometry(0.03, 6, 4), trailMaterial.clone())
-      m.visible = false
-      this.trail.push(m)
-      this.scene.add(m)
-    }
+    this.fx = new Effects(this.scene)
   }
 
   /** The knife in the player's hand: a chef's knife standing in the x-y plane, blade towards +x from the pivot. */
@@ -234,7 +223,8 @@ export class Kitchen {
     this.knife.clear()
     const model = this.assets.model(look.model)
     const size = new Box3().setFromObject(model).getSize(new Vector3())
-    model.rotation.set(Math.PI / 2, Math.PI, 0)
+    // Turned so the cutting edge faces down when the blade points forward (Petr: it was upside down).
+    model.rotation.set(-Math.PI / 2, Math.PI, 0)
     const length = KNIFE.blade + KNIFE.handle
     model.scale.setScalar(length / size.x)
     model.position.x = (KNIFE.blade - KNIFE.handle) / 2
@@ -244,7 +234,7 @@ export class Kitchen {
       if (mesh.isMesh) mesh.castShadow = true
     })
     this.knife.add(model)
-    for (const m of this.trail) (m.material as MeshBasicMaterial).color.set(look.trail)
+    this.fx.swooshColour.set(look.trail)
   }
 
   resize(width: number, height: number): void {
@@ -258,8 +248,7 @@ export class Kitchen {
   setup(state: RunState): void {
     for (const p of this.pieces) this.scene.remove(p.root)
     this.pieces = []
-    for (const d of this.drops) this.scene.remove(d.mesh)
-    this.drops = []
+    this.fx.clear()
     this.level.clear()
     this.dish = null
     const level = state.level
@@ -432,11 +421,14 @@ export class Kitchen {
     this.items.forEach((item, i) => {
       if (state.cut[i] || item.look === 'pan' || !item.ingredient) return
       const look = wanted(state, item.ingredient)
-      if (look === item.look && item.outline.visible === (look !== 'need')) return
+      // How much the counter tells: later kitchens leave the counting (and then the whole ticket) to the player.
+      const marks = state.level.marks
+      const marked = (look === 'foreign' && marks !== 'none') || (look === 'extra' && marks === 'all')
+      if (look === item.look && item.outline.visible === marked) return
       item.look = look
-      item.outline.visible = look !== 'need'
-      item.sign.visible = look !== 'need'
-      for (const m of item.materials) m.color.set(look === 'need' ? '#ffffff' : '#9a8f88')
+      item.outline.visible = marked
+      item.sign.visible = marked
+      for (const m of item.materials) m.color.set(marked ? '#9a8f88' : '#ffffff')
     })
   }
 
@@ -446,8 +438,13 @@ export class Kitchen {
     for (const e of events) {
       if (e.type === 'cut') {
         const item = this.items[e.index]
-        this.split(item, e.at.x, INGREDIENTS[e.ingredient].inside)
-        this.splash(e.at.x, e.at.y, INGREDIENTS[e.ingredient].inside, e.perfect ? 18 : 10)
+        const inside = INGREDIENTS[e.ingredient].inside
+        this.split(item, e.at.x, inside)
+        this.fx.juice(e.at.x, e.at.y, inside, e.perfect ? 26 : 16, e.perfect ? 1.3 : 1)
+        this.fx.splat(e.at.x, inside)
+        this.fx.slash(e.at.x, e.at.y + 0.1, state.knife.angle, e.verdict === 'need' ? '#ffffff' : '#ff6a5a')
+        if (e.perfect) this.fx.sparkle(e.at.x, e.at.y + 0.2)
+        if (e.verdict !== 'need') this.fx.smoke(e.at.x, e.at.y + 0.2)
         const screen = this.toScreen(e.at.x, e.at.y + 0.6, 0)
         if (e.verdict === 'need') {
           this.shake = Math.max(this.shake, e.perfect ? 0.12 : 0.06)
@@ -463,6 +460,9 @@ export class Kitchen {
         }
       } else if (e.type === 'lineDone') {
         this.refreshLooks(state)
+      } else if (e.type === 'stick') {
+        this.fx.dust(state.knife.x + Math.cos(state.knife.angle) * KNIFE.blade)
+        this.shake = Math.max(this.shake, 0.04)
       } else if (e.type === 'bounce') {
         this.shake = Math.max(this.shake, e.metal ? 0.16 : 0.05)
       } else if (e.type === 'ruined') {
@@ -503,21 +503,10 @@ export class Kitchen {
     item.sign.visible = false
   }
 
-  private splash(x: number, y: number, colour: string, count: number): void {
-    const material = new MeshBasicMaterial({ color: colour })
-    for (let i = 0; i < count; i++) {
-      const mesh = new Mesh(this.dropGeometry, material)
-      mesh.position.set(x, Math.max(0.05, y), 0.1)
-      const a = Math.random() * Math.PI
-      const s = 1.5 + Math.random() * 2.5
-      this.scene.add(mesh)
-      this.drops.push({ mesh, vel: new Vector3(Math.cos(a) * s, Math.sin(a) * s + 1, (Math.random() - 0.5) * 2), life: 0.6 + Math.random() * 0.4 })
-    }
-  }
-
   private serve(state: RunState): void {
     const level = state.level
-    this.splash(level.potX, 0.8, '#ffd27a', 26)
+    this.fx.juice(level.potX, 0.8, '#ffd27a', 20, 1.2)
+    this.fx.celebrate(level.potX, state.stars)
     this.dish = this.assets.fitted(DISHES[level.dish].model, 1.1, 0.8)
     this.dish.position.set(level.potX, 1.05, 0.3)
     this.dish.scale.setScalar(0.01)
@@ -538,14 +527,21 @@ export class Kitchen {
     // Knife pose.
     this.knife.position.set(knife.x, knife.y, 0)
     this.knife.rotation.z = knife.angle
-    this.trail.forEach((m, i) => {
-      m.visible = knife.mode === 'air'
-      if (!m.visible) return
-      const back = (i + 1) * 0.022
-      const a = knife.angle - knife.spin * back
-      m.position.set(knife.x - knife.vx * back + Math.cos(a) * KNIFE.blade * 0.92, knife.y - knife.vy * back + Math.sin(a) * KNIFE.blade * 0.92, 0)
-      ;(m.material as MeshBasicMaterial).opacity = 0.45 * (1 - i / this.trail.length)
-    })
+    // The swoosh follows the blade from its tip to a third of the way in.
+    const c = Math.cos(knife.angle)
+    const sn = Math.sin(knife.angle)
+    this.fx.blade(
+      new Vector3(knife.x + c * KNIFE.blade, knife.y + sn * KNIFE.blade, 0),
+      new Vector3(knife.x + c * KNIFE.blade * 0.55, knife.y + sn * KNIFE.blade * 0.55, 0),
+      knife.mode === 'air',
+      dt,
+    )
+    this.fx.update(dt)
+    this.steamTime -= dt
+    if (this.steamTime <= 0) {
+      this.steamTime = 0.5
+      if (Math.abs(this.camX - state.level.potX) < 6) this.fx.steam(state.level.potX, 1)
+    }
 
     // Food bobs a little while waiting; pieces and drops fly.
     for (const item of this.items) {
@@ -575,22 +571,6 @@ export class Kitchen {
       }
       return true
     })
-    this.drops = this.drops.filter((d) => {
-      d.life -= dt
-      d.vel.y -= 12 * dt
-      d.mesh.position.addScaledVector(d.vel, dt)
-      if (d.mesh.position.y < 0.01) {
-        d.mesh.position.y = 0.01
-        d.vel.set(0, 0, 0)
-      }
-      d.mesh.scale.setScalar(Math.max(0.01, Math.min(1, d.life * 2)))
-      if (d.life <= 0) {
-        this.scene.remove(d.mesh)
-        return false
-      }
-      return true
-    })
-
     // The served dish pops up over the pot.
     if (this.dish) {
       this.dishTime += dt
@@ -615,7 +595,7 @@ export class Kitchen {
     }
 
     // Camera: follows the knife, a bit more of the counter ahead than behind.
-    const ahead = portrait ? 0.8 : 2.0
+    const ahead = portrait ? 0.85 : 2.0
     const goal = Math.min(knife.x + ahead, state.level.potX - (portrait ? 0.4 : 1.2))
     this.camX += (goal - this.camX) * Math.min(1, dt * 5)
     this.shake = Math.max(0, this.shake - dt * 1.6)
@@ -623,7 +603,7 @@ export class Kitchen {
     const sy = (Math.random() - 0.5) * this.shake * this.shakeScale * 0.5
     // Keep about 4.6 m of counter in view on a phone held upright, about 8 m on a wide screen.
     const aspect = this.width / this.height
-    const span = portrait ? 3.4 : Math.min(8.4, 3.6 + aspect * 2.6)
+    const span = portrait ? 3.0 : Math.min(8.4, 3.6 + aspect * 2.6)
     this.camera.fov = portrait ? 46 : 34
     const halfH = Math.tan((this.camera.fov * Math.PI) / 360)
     const dist = span / 2 / (halfH * aspect)

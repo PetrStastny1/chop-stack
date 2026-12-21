@@ -1,5 +1,11 @@
 # Status – Cut to Order
 
+## v0.2 (2026-12-21): critic 1 fixes, Petr's knife and effects
+- Petr played v0.1: "není to špatné", knife upside down, wants effects. Critic 1 (`/home/claude/research/cut-to-order-kritika-1.md`): upravit; no real decision, too hard for a human hand, small on phones.
+- Done: knife edge down; swoosh, juice, splats, slash flash, sparkles and hit-stop on perfect, red puff and flash on wrong food, dust, confetti and steam; kitchen 1 marks all not-to-cut food, kitchen 2 only foreign, kitchens 3–6 nothing (hints at orders 21 and 41); every flip lands tip first (auto spin); room after items to skip; levels picked for a rough human (docs/LEVELS.txt: 3 stars 65/48/39/30/17/18 %, 0 stars ≤ 2 % per kitchen); gentler stars; closer phone camera, bigger ticket pictures, compact result on a phone on its side; double tap taught by the red-X hint.
+- Checks: lint, typecheck, 20 unit, 5 e2e, build.
+- Next (critic 1, 4–5): a look and one new idea per kitchen, knives with an ability, daily menu, the 7-person test.
+
 ## v0.1 (2026-12-21): first playable, all 120 orders
 - Petr picked the cooking arcade after shelving the shepherd: "jdi na slice master, udělej to ale v dobré hratelné grafice s normálním UI, hlavně ať to nějak vypadá".
 - Done: knife flight and cuts on a fixed 60 Hz step; order ticket with counters; food the ticket no longer wants dims with a red edge and a red "don't cut" badge, foreign food has it from the start; three wrong cuts ruin the dish (not in orders 1–3); the pot serves the dish and rates 0–3 stars. 120 orders in six kitchens, each proved by the bot (three-star taps stored and replayed by the unit test). 3D kitchen from Kenney Food Kit, chef (Quaternius) walking behind the counter and reacting (claps on perfect, shrug on wrong food, jumps on a good dish), cut halves with solid cut faces, juice, screen shake. Title with a live demo, kitchens map, knife shop (6 knives), settings (sound, music, shake, EN/CS), pause, result with coins and stars. Synthesised sound and music. CrazyGames adapter (Basic/Full) from Frostloop.

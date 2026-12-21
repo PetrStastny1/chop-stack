@@ -2,7 +2,7 @@
 // Pure and deterministic: no DOM, no clock, no randomness. Advance it with fixed STEP ticks.
 import type { DishId, IngredientId, KitchenId } from '../../content/food.ts'
 import { INGREDIENTS } from '../../content/food.ts'
-import { KNIFE, MISTAKES_TO_RUIN, PERFECT_ZONE, POT_REACH, STEP } from './config.ts'
+import { CUT_REACH, KNIFE, MISTAKES_TO_RUIN, PERFECT_ZONE, POT_REACH, STEP } from './config.ts'
 
 export interface TicketLine {
   ingredient: IngredientId
@@ -31,6 +31,11 @@ export interface Level {
   potX: number
   /** Early levels cannot be ruined: wrong cuts only cost stars. */
   forgiving: boolean
+  /**
+   * What the counter marks as "don't cut": everything the ticket does not want (the first kitchen teaches the rule),
+   * only foreign food (the player counts the ticket lines himself), or nothing (he reads the ticket for all of it).
+   */
+  marks: 'all' | 'foreign' | 'none'
 }
 
 export type Verdict = 'need' | 'extra' | 'foreign'
@@ -160,11 +165,31 @@ function bounce(k: Knife, liftTo: number, from: { y: number }): 'air' | 'rest' {
 
 function finish(state: RunState, events: RunEvent[]): void {
   const missing = state.left.reduce((a, b) => a + b, 0)
+  const total = state.level.ticket.reduce((a, l) => a + l.count, 0)
   const score = missing + state.mistakes
-  state.stars = score === 0 ? 3 : score === 1 ? 2 : score <= 3 ? 1 : 0
+  // Three for a clean dish, two for a slip or two, one for a dish that has at least half of what was ordered.
+  state.stars = score === 0 ? 3 : score <= 2 ? 2 : missing * 2 <= total ? 1 : 0
   state.over = 'served'
   state.knife.mode = 'pot'
   events.push({ type: 'served', stars: state.stars })
+}
+
+/**
+ * Spin for a flip that comes down tip first: the knife turns forward about as fast as KNIFE.spin, rounded so that
+ * it points straight down when its tip reaches the counter. Tap timing decides where it lands, not whether it
+ * sticks (the forgiving part of Slice Master's feel).
+ */
+export function landingSpin(k: Knife): number {
+  const g = KNIFE.gravity
+  const drop = k.y - (KNIFE.blade - KNIFE.sink)
+  const t = (k.vy + Math.sqrt(Math.max(0, k.vy * k.vy + 2 * g * drop))) / g
+  const turn = 2 * Math.PI
+  let delta = (k.angle - DOWN) % turn
+  if (delta < 0) delta += turn
+  const natural = Math.abs(KNIFE.spin) * t
+  let total = delta + turn * Math.max(0, Math.round((natural - delta) / turn))
+  if (total < Math.PI) total += turn
+  return -total / t
 }
 
 /** One fixed step. Returns what happened, for sound, particles and the HUD. */
@@ -178,7 +203,7 @@ export function step(state: RunState): RunEvent[] {
     k.mode = 'air'
     k.vy = KNIFE.jumpUp
     k.vx = KNIFE.jumpForward
-    k.spin = KNIFE.spin
+    k.spin = landingSpin(k)
     state.flips++
     events.push({ type: 'flip' })
   }
@@ -203,7 +228,9 @@ export function step(state: RunState): RunEvent[] {
     const item = level.items[i]
     const x0 = item.x - item.w / 2
     const x1 = item.x + item.w / 2
-    const hit = segmentHitsRect(k.x, k.y, t.x, t.y, x0, 0, x1, item.h)
+    // Food is a little easier to hit than its model is wide (a near miss still cuts); pans are not.
+    const reach = item.kind === 'food' ? CUT_REACH : 0
+    const hit = segmentHitsRect(k.x, k.y, t.x, t.y, x0 - reach, 0, x1 + reach, item.h)
     if (hit !== null) {
       const at = { x: k.x + (t.x - k.x) * hit, y: k.y + (t.y - k.y) * hit }
       if (item.kind === 'pan') {

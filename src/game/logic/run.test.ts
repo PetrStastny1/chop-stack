@@ -13,7 +13,7 @@ const run = (s: RunState, frames: number, tapAt: number[] = []): RunEvent[] => {
   return all
 }
 
-const flat: Level = { id: 't', n: 9, kitchen: 'stand', dish: 'burger', ticket: [], items: [], potX: 100, forgiving: false }
+const flat: Level = { id: 't', n: 9, kitchen: 'stand', dish: 'burger', ticket: [], items: [], potX: 100, forgiving: false, marks: 'all' }
 
 test('one tap: the knife flips once and sticks blade-down where the first item of every order sits', () => {
   const s = startRun(flat)

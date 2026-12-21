@@ -101,3 +101,46 @@ export function replay(level: Level, taps: readonly number[], limit = 6000): Run
 }
 
 export const RUIN = MISTAKES_TO_RUIN
+
+/**
+ * A rough human playing the bot's plan: after each landing he taps a little later (reaction, 0–10 steps), and his
+ * taps in the air are a few steps early or late (±jitter; 1 step = 1/60 s). Returns how often the dish still gets
+ * three stars and how often none. Deterministic for a given seed.
+ */
+export function humanRates(level: Level, moves: readonly Move[], trials = 40, jitter = 4, seed = 1): { three: number; zero: number } {
+  let state = seed >>> 0
+  const rnd = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+  let three = 0
+  let zero = 0
+  for (let t = 0; t < trials; t++) {
+    const s = startRun(level)
+    let m = 0
+    let wait = 0
+    let airTap = -1
+    let sinceTap = 0
+    for (let i = 0; i < 6000 && !s.over; i++) {
+      if (s.knife.mode === 'stuck' && s.pendingTaps === 0 && airTap < 0) {
+        if (wait === 0) wait = 1 + Math.floor(rnd() * 10)
+        if (--wait === 0) {
+          // Out of plan (a bounce or an early landing): keep flipping.
+          const move = moves[Math.min(m, moves.length - 1)]
+          m++
+          tap(s)
+          sinceTap = 0
+          airTap = move.again === null ? -1 : Math.max(2, move.again + Math.round((rnd() * 2 - 1) * jitter))
+        }
+      } else if (airTap >= 0 && sinceTap === airTap) {
+        tap(s)
+        airTap = -1
+      }
+      step(s)
+      sinceTap++
+    }
+    if (s.stars === 3) three++
+    if (s.stars === 0) zero++
+  }
+  return { three: three / trials, zero: zero / trials }
+}
