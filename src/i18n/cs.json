@@ -84,5 +84,13 @@
   "kitchen.noodles": "Nudlárna",
   "kitchen.beach": "Plážový bar",
   "kitchen.chalet": "Horská chata",
-  "dish.dimsum": "Dim sum"
+  "dish.dimsum": "Dim sum",
+  "daily": "Denní menu",
+  "streak": "{n} dní v řadě",
+  "dailyPaid": "Denní menu vydáno. Série: {n} dní.",
+  "dailyAgain": "Dnešní mince už máš. Zítra tu bude nové menu.",
+  "backToOrders": "Zpět k objednávkám",
+  "dailyHint": "Denní menu: každý den nové jídlo.",
+  "sharpBonus": "Perfektní řez +{n} %",
+  "starterKnife": "Spolehlivý začátečník"
 }

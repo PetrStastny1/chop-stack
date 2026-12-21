@@ -33,7 +33,7 @@ export class Hud {
       <div class="ticket" data-testid="ticket">
         <div class="ticket-head">
           <img alt="" src="${this.thumbs.get(dish.model) ?? ''}">
-          <div><small>${t('order', { n: level.n })}</small><b>${t(`dish.${dish.id}`)}</b></div>
+          <div><small>${level.id.startsWith('d') ? t('daily') : t('order', { n: level.n })}</small><b>${t(`dish.${dish.id}`)}</b></div>
           <div class="mist" aria-label="${t('wrongCuts')}">${Array.from({ length: MISTAKES_TO_RUIN }, () => '<i></i>').join('')}</div>
         </div>
         <div class="lines">${level.ticket

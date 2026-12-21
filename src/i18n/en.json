@@ -84,5 +84,13 @@
   "kitchen.noodles": "Noodle House",
   "kitchen.beach": "Beach Bar",
   "kitchen.chalet": "Mountain Chalet",
-  "dish.dimsum": "Dim sum"
+  "dish.dimsum": "Dim sum",
+  "daily": "Daily special",
+  "streak": "{n} days in a row",
+  "dailyPaid": "Daily special served. Streak: {n} days.",
+  "dailyAgain": "Today's coins are already yours. Come back tomorrow for a new special.",
+  "backToOrders": "Back to orders",
+  "dailyHint": "Daily special: a new dish every day.",
+  "sharpBonus": "Perfect cut +{n}%",
+  "starterKnife": "Trusty starter"
 }

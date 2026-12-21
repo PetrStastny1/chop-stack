@@ -22,7 +22,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -182,7 +182,7 @@ export class Kitchen {
     this.assets = assets
     renderer.localClippingEnabled = true
     renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = PCFSoftShadowMap
+    renderer.shadowMap.type = PCFShadowMap
     renderer.toneMapping = ACESFilmicToneMapping
     this.scene.background = new Color('#f4e6d0')
     this.scene.add(this.hemi)

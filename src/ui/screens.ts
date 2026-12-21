@@ -7,8 +7,17 @@ import { icon } from './icons.ts'
 
 const coinPill = (coins: number) => `<div class="pill" data-testid="coins"><span class="coin"></span><span data-coins>${coins}</span></div>`
 
-export function titleScreen(progress: Progress): string {
+/** Today's special for the title: done today, the streak, and the coins it pays. */
+export interface DailyModel {
+  done: boolean
+  streak: number
+  coins: number
+}
+
+export function titleScreen(progress: Progress, daily: DailyModel): string {
   const next = Math.min(progress.open, LEVEL_COUNT)
+  const streak = daily.streak > 0 ? `<span class="streak" aria-label="${t('streak', { n: daily.streak })}">${icon('flame')}${daily.streak}</span>` : ''
+  const tag = daily.done ? `<span class="daily-tag done">${icon('check')}</span>` : `<span class="daily-tag"><span class="coin sm"></span>+${daily.coins}</span>`
   return `<main class="screen title-screen" data-testid="title">
     <div class="topbar">${coinPill(progress.coins)}<div class="spacer"></div>
       <button class="round" data-action="settings" data-testid="open-settings" aria-label="${t('settings')}">${icon('settings')}</button></div>
@@ -19,6 +28,7 @@ export function titleScreen(progress: Progress): string {
         <button class="btn teal" data-action="kitchens" data-testid="kitchens">${icon('map')} ${t('kitchens')}</button>
         <button class="btn ghost" data-action="knives" data-testid="knives">${icon('utensilsCrossed')} ${t('knives')}</button>
       </div>
+      <button class="btn daily${daily.done ? ' done' : ''}" data-action="daily" data-testid="daily">${icon('calendarDays')} <span class="daily-name">${t('daily')}</span>${streak}${tag}</button>
     </div>
   </main>`
 }
@@ -59,7 +69,8 @@ export function knivesScreen(progress: Progress, knifeThumbs: Map<string, string
       : owned
         ? `<button class="btn teal" data-action="equip" data-knife="${knife.id}">${t('equip')}</button>`
         : `<button class="btn primary" data-action="buy" data-knife="${knife.id}" ${progress.coins < knife.price ? 'disabled style="opacity:.55"' : ''}><span class="coin sm"></span>${knife.price}</button>`
-    const perk = knife.bonus ? `<span class="perk">${t('coinBonus', { n: knife.bonus })}</span>` : ''
+    const perks = [knife.bonus ? t('coinBonus', { n: knife.bonus }) : '', knife.sharp ? t('sharpBonus', { n: knife.sharp }) : ''].filter(Boolean)
+    const perk = perks.length ? perks.map((p) => `<span class="perk">${p}</span>`).join('') : `<span class="perk plain">${t('starterKnife')}</span>`
     return `<div class="knife-card" data-testid="knife-${knife.id}"><div class="swatch" style="background:linear-gradient(160deg, ${knife.trail}66, #f6e3c6)"><img alt="" src="${knifeThumbs.get(knife.id) ?? ''}" style="filter: drop-shadow(0 6px 6px rgba(0,0,0,.2))"></div><b>${t(`knife.${knife.id}`)}</b>${perk}${button}</div>`
   }).join('')
   return `<main class="screen list-screen" data-testid="knives-screen">
@@ -97,6 +108,8 @@ export function pauseSheet(progress: Progress): string {
 
 export interface ResultModel {
   n: number
+  /** A daily special: its own heading, no next order. */
+  daily?: { streak: number; paid: boolean }
   dish: DishId
   stars: number
   ruined: boolean
@@ -113,13 +126,16 @@ export function resultSheet(m: ResultModel, thumbs: Map<string, string>): string
   const body = m.ruined ? `<p>${t('ruinedBody')}</p>` : m.stars === 0 ? `<p>${t('notEnoughBody')}</p>` : ''
   const stars = `<div class="stars" aria-label="${m.stars}/3">${[1, 2, 3].map((s) => `<i class="star${s <= m.stars ? ' on' : ''}" style="animation-delay:${250 + s * 160}ms"></i>`).join('')}</div>`
   const lines = `<div class="result-lines">${m.lines.map((l) => `<div class="line${l.done >= l.count ? ' done' : ''}"><img alt="" src="${thumbs.get(l.model) ?? ''}"><span>${l.done}/${l.count}</span></div>`).join('')}</div>`
-  const reward = m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+${m.coins}</div>${m.firstClear ? `<p>${t('firstClear')}</p>` : ''}` : ''
-  const primary = failed
+  const note = m.daily ? (m.daily.paid ? `<p>${t('dailyPaid', { n: m.daily.streak })}</p>` : failed ? '' : `<p>${t('dailyAgain')}</p>`) : m.firstClear ? `<p>${t('firstClear')}</p>` : ''
+  const reward = (m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+${m.coins}</div>` : '') + note
+  const primary = m.daily && !failed
+    ? `<button class="btn primary big" data-action="play" data-testid="next">${icon('play')} ${t('backToOrders')}</button>`
+    : failed
     ? `<button class="btn primary big" data-action="retry" data-testid="retry">${icon('rotateCcw')} ${t('retry')}</button>`
     : m.hasNext
       ? `<button class="btn primary big" data-action="next" data-testid="next">${t('next')} ${icon('chevronRight')}</button>`
       : `<button class="btn primary big" data-action="kitchens">${icon('map')} ${t('kitchens')}</button>`
-  return `<div class="sheet-layer" data-layer><div class="sheet" data-testid="result"><div class="ribbon ${failed ? '' : 'good'}">${title}</div>
+  return `<div class="sheet-layer" data-layer><div class="sheet" data-testid="result">${m.daily ? `<div class="sheet-kicker">${icon('calendarDays')} ${t('daily')}</div>` : ''}<div class="ribbon ${failed ? '' : 'good'}">${title}</div>
     <div class="result-dish"><img alt="${t(`dish.${m.dish}`)}" src="${thumbs.get(DISHES[m.dish].model) ?? ''}" style="${failed ? 'filter:grayscale(.8) brightness(.9)' : ''}"></div>
     ${stars}${body}${lines}${reward}
     <div class="actions">${primary}

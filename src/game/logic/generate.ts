@@ -50,12 +50,19 @@ function shuffle<T>(list: T[], rnd: () => number): T[] {
   return list
 }
 
-/** Order n with a variant seed (the build tries seeds until the bot proves the order). */
-export function generate(n: number, variant = 0): Level {
+/** Daily specials: a pool built once (tools/levels.ts daily); the day picks one in turn. Difficulty of mid-campaign
+ * orders (35–74), the kitchen in turn, marks only foreign food. */
+export const DAILY_COUNT = 28
+export const dailyDifficulty = (i: number) => 35 + ((i * 11) % 40)
+
+/** Order n with a variant seed (the build tries seeds until the bot proves the order). With `daily` it is the
+ * daily special number `daily` instead, at the difficulty of order n. */
+export function generate(n: number, variant = 0, daily?: number): Level {
   const r = recipe(n)
+  if (daily !== undefined) r.marks = 'foreign'
   // A different kitchen every order (Petr: change the scene after each round); difficulty follows the chapter.
-  const kitchen = KITCHENS[(n - 1) % KITCHENS.length]
-  const rnd = createRng(n * 7919 + variant * 104729 + 17)
+  const kitchen = KITCHENS[(daily ?? n - 1) % KITCHENS.length]
+  const rnd = createRng(n * 7919 + variant * 104729 + 17 + (daily === undefined ? 0 : 7_000_003 * (daily + 1)))
   const dish = DISHES[kitchen.dishes[Math.floor(rnd() * kitchen.dishes.length)]]
   const uses = shuffle([...dish.uses], rnd).slice(0, Math.min(r.lines, dish.uses.length))
   const ticket: TicketLine[] = uses.map((ingredient) => ({ ingredient, count: r.minCount + Math.floor(rnd() * (r.maxCount - r.minCount + 1)) }))
@@ -105,7 +112,7 @@ export function generate(n: number, variant = 0): Level {
   })
   x += 0.6
   return {
-    id: `o${n}`,
+    id: daily === undefined ? `o${n}` : `d${daily}`,
     n,
     kitchen: kitchen.id,
     dish: dish.id,

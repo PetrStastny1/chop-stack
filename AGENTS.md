@@ -15,6 +15,6 @@ Use the user's development rules. Standalone TypeScript + Vite + three.js HTML5 
 - `src/styles/tokens.css`: the only source of colours, type, spacing and motion.
 - `tools/models.ts` (`npm run models`): Kenney Food Kit and the Quaternius chef (outside the repo) → `src/models/*.glb`. Never edit those by hand. `tools/sheet/`: dev pages for model contact sheets and FBX export. `tools/capture/look.ts`: screenshots of the title and an autoplayed order.
 
-Generated paths (leave out of review diffs): `package-lock.json`, `dist/`, `test-results/`, `src/content/levels.json`, `src/models/`, `docs/LEVELS.txt`.
+Generated paths (leave out of review diffs): `package-lock.json`, `dist/`, `test-results/`, `src/content/levels.json`, `src/content/daily.json` (`npm run levels -- daily`), `src/models/`, `docs/LEVELS.txt`.
 
 Run npm run lint, npm run typecheck, npm test, npm run build and npm run test:e2e before handoff. E2E port comes from `E2E_PORT` (default 43951); Chrome from `CHROME_PATH` (default /usr/bin/google-chrome). Stop your own `vite` dev server first: Vite refuses a second dev process for the project.

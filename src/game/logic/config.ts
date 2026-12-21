@@ -40,6 +40,8 @@ export const MISTAKES_TO_RUIN = 3
 export const POT_REACH = 0.9
 
 export const COINS = {
+  /** The daily special's base pay (see dailyCoins). */
+  daily: 40,
   perStar: 10,
   perfect: 2,
   firstClear: 15,

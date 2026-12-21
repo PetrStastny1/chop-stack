@@ -78,6 +78,17 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .logo p { margin: 12px auto 0; display: inline-block; padding: 6px 14px; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-soft); color: var(--ink-soft); font-weight: var(--w-bold); font-size: var(--text-s); }
 .menu { display: flex; flex-direction: column; align-items: stretch; gap: 14px; width: min(100%, 360px); animation: rise 520ms 120ms var(--spring) both; }
 .menu .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Daily special: a paper ticket stub under the main buttons. */
+.btn.daily { justify-content: flex-start; gap: var(--s2); background: var(--paper); color: var(--ink); border: 2px dashed var(--mustard-edge); box-shadow: var(--shadow-soft); }
+.btn.daily .daily-name { flex: 1; text-align: left; }
+.btn.daily.done { border-style: solid; border-color: var(--basil); }
+.streak { display: inline-flex; align-items: center; gap: 2px; color: var(--tomato); font-weight: var(--w-display); }
+.streak svg { width: 18px; height: 18px; }
+.daily-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px var(--s2); border-radius: 999px; background: var(--cream-deep); font-weight: var(--w-display); }
+.daily-tag.done { background: var(--basil); color: var(--paper); }
+.daily-tag.done svg { width: 16px; height: 16px; }
+.sheet-kicker { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink-soft); font-weight: var(--w-bold); font-size: var(--text-s); }
+.sheet-kicker svg { width: 16px; height: 16px; }
 
 .sheet-layer { position: absolute; inset: 0; display: grid; place-items: center; background: var(--veil); padding: 16px; animation: fade var(--mid); }
 .sheet { position: relative; width: min(100%, 400px); max-height: calc(100dvh - 40px); overflow: visible; background: var(--paper); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: 46px 20px 20px; display: flex; flex-direction: column; gap: 14px; animation: rise 340ms var(--spring); }
@@ -132,6 +143,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .knife-card .swatch { width: 100%; aspect-ratio: 1.6; border-radius: 16px; display: grid; place-items: center; }
 .knife-card .swatch img { width: 86%; transform: rotate(-28deg); filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.2)); }
 .knife-card b { font-weight: var(--w-display); text-align: center; }
+.knife-card .perk.plain { background: var(--cream-deep); color: var(--ink-soft); }
+.knife-card .perk + .perk { margin-top: -4px; background: #e2ecfb; color: #2c4f86; }
 .knife-card .perk { margin-top: -6px; padding: 2px 8px; border-radius: 10px; background: #dff3e2; color: var(--basil-edge); font-size: var(--text-xs); font-weight: var(--w-bold); }
 .knife-card .btn { width: 100%; min-height: 44px; font-size: var(--text-s); }
 

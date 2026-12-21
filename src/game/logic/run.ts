@@ -75,11 +75,14 @@ export interface RunState {
   over: false | 'served' | 'ruined'
   stars: number
   pendingTaps: number
+  /** Share of an item's width that counts as a perfect (centre) cut: the knife's ability widens it. Perfects pay
+   * coins and never change stars, so the bot's proofs hold for every knife. */
+  perfectZone: number
 }
 
 const DOWN = -Math.PI / 2
 
-export function startRun(level: Level): RunState {
+export function startRun(level: Level, perfectZone = PERFECT_ZONE): RunState {
   return {
     level,
     knife: { x: 0, y: KNIFE.blade - KNIFE.sink, vx: 0, vy: 0, angle: DOWN, spin: 0, mode: 'stuck' },
@@ -92,6 +95,7 @@ export function startRun(level: Level): RunState {
     over: false,
     stars: 0,
     pendingTaps: 0,
+    perfectZone,
   }
 }
 
@@ -244,7 +248,7 @@ export function step(state: RunState): RunEvent[] {
       }
       const ingredient = item.ingredient!
       const verdict = wanted(state, ingredient)
-      const perfect = Math.abs(at.x - item.x) <= (PERFECT_ZONE * item.w) / 2
+      const perfect = Math.abs(at.x - item.x) <= (state.perfectZone * item.w) / 2
       state.cut[i] = true
       if (verdict === 'need') {
         const line = level.ticket.findIndex((l) => l.ingredient === ingredient)

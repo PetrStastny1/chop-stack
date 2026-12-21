@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { humanRates, solve } from '../src/game/logic/bot.ts'
-import { generate, LEVEL_COUNT } from '../src/game/logic/generate.ts'
+import { DAILY_COUNT, dailyDifficulty, generate, LEVEL_COUNT } from '../src/game/logic/generate.ts'
 
 /** Share of three-star dishes the rough human should get, per kitchen; and the most dishes with no star. */
 const THREE = [0.45, 0.35, 0.3, 0.25, 0.2, 0.18]
@@ -14,14 +14,16 @@ const ZERO = [0.05, 0.08, 0.1, 0.12, 0.14, 0.15]
 const from = Number(process.env.FROM ?? 0)
 const to = Number(process.env.TO ?? 0)
 
-function build(first: number, last: number) {
+function build(first: number, last: number, daily = false) {
   const parts: object[] = []
   const lines: string[] = []
-  for (let n = first; n <= last; n++) {
+  for (let m = first; m <= last; m++) {
+    // In the daily pool m is the special's number (1-based) and n the campaign order whose difficulty it borrows.
+    const n = daily ? dailyDifficulty(m - 1) : m
     const k = Math.floor((n - 1) / 20)
     let best: { level: ReturnType<typeof generate>; taps: number[]; three: number; zero: number } | null = null
     for (let variant = 0; variant < 16; variant++) {
-      const level = generate(n, variant)
+      const level = generate(n, variant, daily ? m - 1 : undefined)
       const solution = solve(level)
       if (!solution) continue
       const rates = humanRates(level, solution.moves, 40, 4, n)
@@ -29,15 +31,20 @@ function build(first: number, last: number) {
       if (!best || score > best.three - best.zero * 2) best = { level, taps: solution.taps, ...rates }
       if (rates.three >= THREE[k] && rates.zero <= ZERO[k]) break
     }
-    if (!best) throw new Error(`order ${n}: no three-star run in 16 variants`)
+    if (!best) throw new Error(`order ${m}: no three-star run in 16 variants`)
     parts.push({ ...best.level, demo: best.taps })
-    lines.push(`${n}\t${Math.round(best.three * 100)}%\t${Math.round(best.zero * 100)}%`)
-    console.error(`order ${n}: human 3 stars ${Math.round(best.three * 100)}%, 0 stars ${Math.round(best.zero * 100)}%`)
+    lines.push(`${m}\t${Math.round(best.three * 100)}%\t${Math.round(best.zero * 100)}%`)
+    console.error(`${daily ? 'daily' : 'order'} ${m}: human 3 stars ${Math.round(best.three * 100)}%, 0 stars ${Math.round(best.zero * 100)}%`)
   }
   return { parts, lines }
 }
 
-if (from) {
+if (process.argv[2] === 'daily') {
+  // The daily pool: npm run levels -- daily
+  const { parts, lines } = build(1, DAILY_COUNT, true)
+  writeFileSync(new URL('../src/content/daily.json', import.meta.url), JSON.stringify(parts))
+  console.log(lines.join('\n'))
+} else if (from) {
   writeFileSync(`/tmp/cut-levels-${process.env.RUN}-${from}.json`, JSON.stringify(build(from, to)))
 } else {
   // Two halves in parallel; the later orders are slower to prove, so the split is uneven. Part files carry this

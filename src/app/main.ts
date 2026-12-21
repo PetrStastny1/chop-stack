@@ -1,10 +1,11 @@
 // Cut to Order: the browser layer. Fixed-step game loop, input, screens, saving and the portal SDK.
 import { SRGBColorSpace, WebGLRenderer } from 'three'
 import { DISHES, INGREDIENTS } from '../content/food.ts'
+import dailyJson from '../content/daily.json'
 import levelsJson from '../content/levels.json'
 import { Sound } from '../game/feedback/audio.ts'
-import { STEP } from '../game/logic/config.ts'
-import { buyKnife, complete, KNIVES, type KnifeId, type Progress } from '../game/logic/progress.ts'
+import { PERFECT_ZONE, STEP } from '../game/logic/config.ts'
+import { buyKnife, complete, completeDaily, dailyCoins, dailyIndex, dailyStreak, dayNumber, KNIVES, perfectZone, type KnifeId, type Progress } from '../game/logic/progress.ts'
 import { startRun, step, tap, type Knife, type Level, type RunEvent, type RunState } from '../game/logic/run.ts'
 import { loadAssets, type Assets } from '../game/render3d/assets.ts'
 import { Kitchen } from '../game/render3d/kitchen.ts'
@@ -14,10 +15,11 @@ import { language, setLanguage, t } from '../i18n/index.ts'
 import { createPlatform } from '../platform/index.ts'
 import '../styles/main.css'
 import { Hud } from '../ui/hud.ts'
-import { kitchensScreen, knivesScreen, pauseSheet, resultSheet, settingsSheet, titleScreen } from '../ui/screens.ts'
+import { kitchensScreen, knivesScreen, pauseSheet, resultSheet, settingsSheet, titleScreen, type DailyModel } from '../ui/screens.ts'
 
 type Stored = Level & { demo: number[] }
 const LEVELS = levelsJson as unknown as Stored[]
+const DAILY = dailyJson as unknown as Stored[]
 
 const platform = createPlatform()
 const sound = new Sound()
@@ -40,6 +42,8 @@ let previous: Knife | null = null
 let demo: { taps: Set<number>; frame: number } | null = null
 /** Test hook: replays a level's stored taps at their exact steps (screenshots, e2e). */
 let autoplay: { taps: Set<number>; frame: number } | null = null
+/** The day of the daily special being played, or null in the campaign. */
+let dailyDay: number | null = null
 let paused = false
 let acc = 0
 let last = 0
@@ -66,10 +70,31 @@ function applyLanguage(): void {
 
 // ---------- Runs ----------
 
+function today(): number {
+  return dayNumber(Date.now())
+}
+
+function dailyModel(): DailyModel {
+  const day = today()
+  const streak = dailyStreak(progress, day)
+  return { done: progress.daily.day === day, streak, coins: dailyCoins(streak) }
+}
+
 function startLevel(n: number): void {
+  dailyDay = null
+  playLevel(LEVELS[Math.max(0, Math.min(LEVELS.length - 1, n - 1))])
+}
+
+function startDaily(): void {
+  const day = today()
+  playLevel(DAILY[dailyIndex(day, DAILY.length)])
+  dailyDay = day
+  hud.setHint(t('dailyHint'), 'tap')
+}
+
+function playLevel(level: Stored): void {
   autoplay = null
-  const level = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, n - 1))]
-  run = startRun(level)
+  run = startRun(level, perfectZone(progress, PERFECT_ZONE))
   previous = { ...run.knife }
   demo = null
   paused = false
@@ -154,7 +179,9 @@ function finishRun(): void {
   platform.gameplayStop()
   hud.setHint(null)
   const done = run
-  const outcome = complete(progress, done.level.n, done.stars, done.perfects, LEVELS.length)
+  const day = dailyDay
+  const streakBefore = day === null ? 0 : dailyStreak(progress, day)
+  const outcome = day === null ? complete(progress, done.level.n, done.stars, done.perfects, LEVELS.length) : completeDaily(progress, day, done.stars)
   progress = outcome.progress
   persist()
   if (done.stars >= 3) platform.happytime()
@@ -170,7 +197,8 @@ function finishRun(): void {
           ruined: done.over === 'ruined',
           coins: outcome.coins,
           firstClear: outcome.firstClear,
-          hasNext: done.level.n < LEVELS.length,
+          hasNext: day === null && done.level.n < LEVELS.length,
+          daily: day === null ? undefined : { streak: streakBefore + (outcome.coins > 0 ? 1 : 0), paid: outcome.coins > 0 },
           lines: done.level.ticket.map((l, i) => ({ model: INGREDIENTS[l.ingredient].model, done: l.count - done.left[i], count: l.count })),
           mistakes: done.mistakes,
         },
@@ -189,7 +217,7 @@ function showTitle(): void {
   paused = false
   platform.gameplayStop()
   hud.hide()
-  screenEl.innerHTML = titleScreen(progress)
+  screenEl.innerHTML = titleScreen(progress, dailyModel())
   startDemo()
 }
 
@@ -227,7 +255,7 @@ function refreshSettings(): void {
   if (!layer) return
   // Re-draw in the new language: the pause sheet alone, or the title with its settings sheet on top.
   if (paused) screenEl.innerHTML = pauseSheet(progress)
-  else if (mode === 'title') screenEl.innerHTML = titleScreen(progress) + settingsSheet(progress)
+  else if (mode === 'title') screenEl.innerHTML = titleScreen(progress, dailyModel()) + settingsSheet(progress)
   else layer.outerHTML = settingsSheet(progress)
 }
 
@@ -266,6 +294,9 @@ screenEl.addEventListener('click', (event) => {
     case 'play':
       startLevel(Math.min(progress.open, LEVELS.length))
       break
+    case 'daily':
+      startDaily()
+      break
     case 'kitchens':
       paused = false
       showKitchens()
@@ -288,7 +319,11 @@ screenEl.addEventListener('click', (event) => {
       break
     case 'restart':
     case 'retry':
-      startLevel(current)
+      if (dailyDay !== null && run) {
+        const day = dailyDay
+        playLevel(run.level as Stored)
+        dailyDay = day
+      } else startLevel(current)
       break
     case 'next':
       void next(current + 1)
@@ -434,6 +469,11 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) {
     autoplay: (n: number) => {
       startLevel(n)
       autoplay = { taps: new Set(LEVELS[n - 1].demo), frame: 0 }
+    },
+    /** Starts today's special and replays its stored taps. */
+    autoplayDaily: () => {
+      startDaily()
+      autoplay = { taps: new Set((run!.level as Stored).demo), frame: 0 }
     },
     progress: () => progress,
   }

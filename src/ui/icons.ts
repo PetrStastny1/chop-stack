@@ -18,6 +18,9 @@ import sparkles from 'lucide-static/icons/sparkles.svg?raw'
 import cookingPot from 'lucide-static/icons/cooking-pot.svg?raw'
 import hand from 'lucide-static/icons/hand.svg?raw'
 import vibrate from 'lucide-static/icons/vibrate.svg?raw'
+import calendarDays from 'lucide-static/icons/calendar-days.svg?raw'
+import flame from 'lucide-static/icons/flame.svg?raw'
+import check from 'lucide-static/icons/check.svg?raw'
 
 /** Lucide (ISC licence), bundled as inline SVG. */
 export const ICONS = {
@@ -41,6 +44,9 @@ export const ICONS = {
   cookingPot,
   hand,
   vibrate,
+  calendarDays,
+  flame,
+  check,
 }
 export type IconName = keyof typeof ICONS
 
