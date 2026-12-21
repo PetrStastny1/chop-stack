@@ -25,11 +25,13 @@ export function recipe(n: number) {
   return {
     kitchen: k,
     lines: n <= 2 ? 2 : n <= 6 ? 3 : d < 0.45 ? 3 : d < 0.75 ? 4 : 5,
-    maxCount: n <= 3 ? 1 : d < 0.3 ? 2 : 3,
+    // Counts per ticket line (Petr: the counter was too short): two of each at the start, up to four later.
+    minCount: n <= 6 ? 2 : d < 0.5 ? 2 : 3,
+    maxCount: n <= 2 ? 2 : n <= 6 ? 3 : 4,
     // Items the ticket no longer needs (the same ingredient once its line is done): the core decision.
-    extras: n <= 1 ? 0 : n <= 4 ? 1 : Math.min(5, 1 + Math.round(d * 4)),
+    extras: n <= 1 ? 0 : n <= 4 ? 2 : Math.min(6, 2 + Math.round(d * 4)),
     // Things that never belong in this dish (red from the start).
-    foreign: n <= 4 ? 0 : Math.min(4, 1 + Math.round(d * 3)),
+    foreign: n <= 4 ? 0 : Math.min(5, 1 + Math.round(d * 4)),
     // Steel pans the blade bounces off: from the third kitchen.
     pans: k < 2 ? 0 : Math.min(3, 1 + Math.round(d * 2)),
     // How far items stray from the flip rhythm (metres): later chapters ask for small timing adjustments.
@@ -56,7 +58,7 @@ export function generate(n: number, variant = 0): Level {
   const rnd = createRng(n * 7919 + variant * 104729 + 17)
   const dish = DISHES[kitchen.dishes[Math.floor(rnd() * kitchen.dishes.length)]]
   const uses = shuffle([...dish.uses], rnd).slice(0, Math.min(r.lines, dish.uses.length))
-  const ticket: TicketLine[] = uses.map((ingredient) => ({ ingredient, count: 1 + Math.floor(rnd() * r.maxCount) }))
+  const ticket: TicketLine[] = uses.map((ingredient) => ({ ingredient, count: r.minCount + Math.floor(rnd() * (r.maxCount - r.minCount + 1)) }))
 
   const needed: IngredientId[] = ticket.flatMap((l) => Array.from({ length: l.count }, () => l.ingredient))
   const extras: IngredientId[] = Array.from({ length: r.extras }, () => uses[Math.floor(rnd() * uses.length)])

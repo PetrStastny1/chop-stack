@@ -167,8 +167,11 @@ function finish(state: RunState, events: RunEvent[]): void {
   const missing = state.left.reduce((a, b) => a + b, 0)
   const total = state.level.ticket.reduce((a, l) => a + l.count, 0)
   const score = missing + state.mistakes
-  // Three for a clean dish, two for a slip or two, one for a dish that has at least half of what was ordered.
-  state.stars = score === 0 ? 3 : score <= 2 ? 2 : missing * 2 <= total ? 1 : 0
+  // Slips allowed grow with the order: three stars for (nearly) clean, two for a few slips, one for a dish with at
+  // least half of what was ordered. A 6-item order needs a clean run for three; a 28-item one allows four slips.
+  const three = Math.floor(total / 7)
+  const two = 2 + Math.floor(total / 4)
+  state.stars = score <= three ? 3 : score <= two ? 2 : missing * 2 <= total ? 1 : 0
   state.over = 'served'
   state.knife.mode = 'pot'
   events.push({ type: 'served', stars: state.stars })

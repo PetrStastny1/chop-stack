@@ -52,7 +52,7 @@ export function solve(level: Level, maxDepth = 40): Solution | null {
         const s = play(node.s, move)
         if (s.over === 'ruined' || s.mistakes > 0) continue
         if (s.over === 'served') {
-          if (s.stars === 3) return finishSolution(level, [...node.moves, move], total)
+          if (s.left.every((n) => n === 0)) return finishSolution(level, [...node.moves, move], total)
           continue
         }
         if (s.knife.mode !== 'stuck') continue

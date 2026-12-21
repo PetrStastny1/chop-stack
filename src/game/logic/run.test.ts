@@ -1,3 +1,4 @@
+import levels from '../../content/levels.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { replay, solve } from './bot.ts'
@@ -87,9 +88,9 @@ test('every order in the campaign starts with a needed item where the first flip
   }
 })
 
-test('the bot finds a three-star run and the replay of its taps serves it', () => {
-  for (const n of [1, 4, 12]) {
-    const level = generate(n)
+test('the bot finds a clean run of a shipped order and the replay of its taps serves it for three stars', () => {
+  for (const n of [1, 4, 12, 60, 120]) {
+    const level = (levels as unknown as Level[])[n - 1]
     const solution = solve(level)
     assert.ok(solution, `order ${n} unsolved`)
     const s = replay(level, solution.taps)
