@@ -12,7 +12,7 @@ mkdirSync(covers, { recursive: true })
 mkdirSync(videos, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 
-type Framing = { span: number; ahead: number; height: number } | null
+type Framing = { back: number; height: number; front: number; lead: number; lookY: number; fov: number } | null
 const SAVE = JSON.stringify({ coins: 0, open: 120, knives: ['chef'], knife: 'chef', settings: { sound: false, music: false, shake: true, lang: 'en' } })
 
 async function openGame(w: number, h: number, scale = 1): Promise<Page> {
@@ -46,16 +46,17 @@ const advance = (page: Page, ms: number) =>
   }, ms)
 
 // ONLY=video skips the covers.
-// ---------- Covers: a cut in the fruit bar (red "don't cut" badge beside it), the name over the wall ----------
+// ---------- Covers: a slice through a stack in the fruit bar, the name over the wall ----------
 for (const [name, w, h, framing, size] of [
-  ['cover-1920x1080', 1920, 1080, { span: 3.6, ahead: 0.6, height: 0.62 }, 210],
-  ['cover-800x1200', 800, 1200, { span: 2.6, ahead: 0.5, height: 0.9 }, 150],
-  ['cover-800x800', 800, 800, { span: 2.8, ahead: 0.55, height: 0.8 }, 128],
+  ['cover-1920x1080', 1920, 1080, null, 190],
+  ['cover-800x1200', 800, 1200, null, 150],
+  ['cover-800x800', 800, 800, null, 128],
 ] as const) {
   if (process.env.ONLY === 'video') break
   const page = await openGame(w, h)
-  await startOrder(page, 5, framing, true)
-  await advance(page, 1200)
+  // The fruit bar, mid-slice through a stack of melon with juice flying, more stacks lined up behind.
+  await startOrder(page, 41, framing, true)
+  await advance(page, 2700)
   await page.evaluate((size) => {
     document.getElementById('screen')!.innerHTML = `<main class="screen title-screen" style="background:linear-gradient(180deg, rgba(255,244,226,.55), rgba(255,244,226,0) 38%);justify-content:flex-start;padding-top:${Math.round(size * 0.22)}px"><div class="logo" style="animation:none"><h1 style="font-size:${size}px;-webkit-text-stroke:${Math.round(size / 30)}px #fff">Chop<span>Stack</span></h1></div></main>`
   }, size)
@@ -68,9 +69,8 @@ for (const [name, w, h, framing, size] of [
 // ---------- Videos: whole orders with the ticket, 30 fps, no menus ----------
 /** Orders shown in turn: each from its first tap to a moment after the knife sticks into the end block. */
 const SEGMENTS: { n: number; seconds: number }[] = [
-  { n: 5, seconds: 6.4 },
-  { n: 27, seconds: 7.2 },
-  { n: 8, seconds: 4.4 },
+  { n: 17, seconds: 8.4 },
+  { n: 37, seconds: 9.6 },
 ]
 
 /** Filmed at half the size and twice the pixel density, so the ticket and HUD read as they do on a real screen. */
