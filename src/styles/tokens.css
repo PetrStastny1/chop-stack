@@ -25,6 +25,7 @@
   --shadow: 0 10px 30px rgba(59, 42, 32, 0.22);
   --shadow-soft: 0 4px 14px rgba(59, 42, 32, 0.16);
   --veil: rgba(43, 28, 18, 0.5);
+  --vignette: rgba(43, 28, 18, 0.32);
 
   --font: ui-rounded, 'SF Pro Rounded', 'Nunito', 'Varela Round', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --w-body: 650;

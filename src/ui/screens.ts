@@ -118,6 +118,8 @@ export interface ResultModel {
   hasNext: boolean
   lines: { model: string; done: number; count: number }[]
   mistakes: number
+  /** Full Launch only: watch an ad to double the coins of this dish. */
+  canDouble?: boolean
 }
 
 export function resultSheet(m: ResultModel, thumbs: Map<string, string>): string {
@@ -127,7 +129,8 @@ export function resultSheet(m: ResultModel, thumbs: Map<string, string>): string
   const stars = `<div class="stars" aria-label="${m.stars}/3">${[1, 2, 3].map((s) => `<i class="star${s <= m.stars ? ' on' : ''}" style="animation-delay:${250 + s * 160}ms"></i>`).join('')}</div>`
   const lines = `<div class="result-lines">${m.lines.map((l) => `<div class="line${l.done >= l.count ? ' done' : ''}"><img alt="" src="${thumbs.get(l.model) ?? ''}"><span>${l.done}/${l.count}</span></div>`).join('')}</div>`
   const note = m.daily ? (m.daily.paid ? `<p>${t('dailyPaid', { n: m.daily.streak })}</p>` : failed ? '' : `<p>${t('dailyAgain')}</p>`) : m.firstClear ? `<p>${t('firstClear')}</p>` : ''
-  const reward = (m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+${m.coins}</div>` : '') + note
+  const double = m.canDouble && m.coins > 0 ? `<button class="btn teal" data-action="double" data-testid="double">${icon('play')} ${t('doubleCoins')}</button>` : ''
+  const reward = (m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+<span data-reward>${m.coins}</span></div>` : '') + note + double
   const primary = m.daily && !failed
     ? `<button class="btn primary big" data-action="play" data-testid="next">${icon('play')} ${t('backToOrders')}</button>`
     : failed

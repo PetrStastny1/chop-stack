@@ -196,3 +196,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .node[data-kitchen='grill'] { border-bottom-color: #2b2d31; }
 .node[data-kitchen='fruitbar'] { border-bottom-color: #f28fb0; }
 .node[data-kitchen='grand'] { border-bottom-color: #d8b45a; }
+
+/* Colour grade and a soft vignette over the 3D view: richer food colours and the eye kept on the counter. */
+#world { filter: saturate(1.18) contrast(1.06); }
+#vignette { position: fixed; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse 85% 75% at 50% 58%, transparent 55%, var(--vignette) 100%); }

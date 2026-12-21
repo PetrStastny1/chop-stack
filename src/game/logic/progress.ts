@@ -15,21 +15,23 @@ export interface KnifeLook {
   bonus: number
   /** How much wider the perfect (centre) cut is, in per cent: the knife's feel in play. */
   sharp: number
+  /** Handle colour of the hand-built knives. */
+  handle: string
 }
 
 export const KNIVES: readonly KnifeLook[] = [
-  { id: 'chef', price: 0, model: 'cooking-knife', blade: '#ffffff', trail: '#ffffff', bonus: 0, sharp: 0 },
-  { id: 'cleaver', price: 150, model: 'cooking-knife-chopping', blade: '#ffffff', trail: '#fff3c4', bonus: 5, sharp: 0 },
-  { id: 'butter', price: 250, model: 'utensil-knife', blade: '#ffffff', trail: '#fff8e0', bonus: 5, sharp: 10 },
-  { id: 'spatula', price: 350, model: 'cooking-spatula', blade: '#ffffff', trail: '#ffe0b0', bonus: 10, sharp: 10 },
-  { id: 'mint', price: 450, model: 'cooking-knife', blade: '#b8ffe0', trail: '#8ff5cf', bonus: 10, sharp: 20 },
-  { id: 'cake', price: 600, model: 'cake-slicer', blade: '#ffe0f0', trail: '#ffb3d9', bonus: 15, sharp: 20 },
-  { id: 'pizza', price: 800, model: 'pizza-cutter', blade: '#ffffff', trail: '#ffcf8a', bonus: 15, sharp: 25 },
-  { id: 'ruby', price: 1000, model: 'cooking-knife-chopping', blade: '#ff9aa8', trail: '#ff7a8a', bonus: 20, sharp: 30 },
-  { id: 'emerald', price: 1250, model: 'cooking-knife-chopping', blade: '#7fe0a8', trail: '#7fe0a8', bonus: 20, sharp: 35 },
-  { id: 'cheese', price: 1500, model: 'cheese-slicer', blade: '#fff1a8', trail: '#ffe066', bonus: 25, sharp: 40 },
-  { id: 'gold', price: 2000, model: 'cooking-knife', blade: '#ffd34d', trail: '#ffd34d', bonus: 30, sharp: 50 },
-  { id: 'night', price: 2600, model: 'cooking-knife-chopping', blade: '#7f92c0', trail: '#8fb4ff', bonus: 40, sharp: 60 },
+  { id: 'chef', price: 0, model: 'cooking-knife', blade: '#ffffff', trail: '#ffffff', bonus: 0, sharp: 0, handle: '#8a4b2a' },
+  { id: 'cleaver', price: 150, model: 'cooking-knife-chopping', blade: '#ffffff', trail: '#fff3c4', bonus: 5, sharp: 0, handle: '#3b2418' },
+  { id: 'butter', price: 250, model: 'utensil-knife', blade: '#ffffff', trail: '#fff8e0', bonus: 5, sharp: 10, handle: '#8a4b2a' },
+  { id: 'spatula', price: 350, model: 'cooking-spatula', blade: '#ffffff', trail: '#ffe0b0', bonus: 10, sharp: 10, handle: '#8a4b2a' },
+  { id: 'mint', price: 450, model: 'cooking-knife', blade: '#b8ffe0', trail: '#8ff5cf', bonus: 10, sharp: 20, handle: '#2e6b58' },
+  { id: 'cake', price: 600, model: 'cake-slicer', blade: '#ffe0f0', trail: '#ffb3d9', bonus: 15, sharp: 20, handle: '#8a4b2a' },
+  { id: 'pizza', price: 800, model: 'pizza-cutter', blade: '#ffffff', trail: '#ffcf8a', bonus: 15, sharp: 25, handle: '#8a4b2a' },
+  { id: 'ruby', price: 1000, model: 'cooking-knife-chopping', blade: '#ff9aa8', trail: '#ff7a8a', bonus: 20, sharp: 30, handle: '#5a1a24' },
+  { id: 'emerald', price: 1250, model: 'cooking-knife-chopping', blade: '#7fe0a8', trail: '#7fe0a8', bonus: 20, sharp: 35, handle: '#1f4a33' },
+  { id: 'cheese', price: 1500, model: 'cheese-slicer', blade: '#fff1a8', trail: '#ffe066', bonus: 25, sharp: 40, handle: '#8a4b2a' },
+  { id: 'gold', price: 2000, model: 'cooking-knife', blade: '#ffd34d', trail: '#ffd34d', bonus: 30, sharp: 50, handle: '#2a1a12' },
+  { id: 'night', price: 2600, model: 'cooking-knife-chopping', blade: '#7f92c0', trail: '#8fb4ff', bonus: 40, sharp: 60, handle: '#161b2a' },
 ]
 
 export interface Settings {

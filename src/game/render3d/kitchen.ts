@@ -1,11 +1,9 @@
 // The 3D kitchen: a long chopping board on a counter, tiled wall with shelves, the knife, the food, the chef
 // who follows along behind the counter, and the pot on the stove at the end. Reads the run, never changes it.
 import {
-  ACESFilmicToneMapping,
   AnimationAction,
   AnimationMixer,
   BackSide,
-  Box3,
   BoxGeometry,
   CylinderGeometry,
   CanvasTexture,
@@ -22,7 +20,9 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  NeutralToneMapping,
   PCFShadowMap,
+  PMREMGenerator,
   PerspectiveCamera,
   Plane,
   PlaneGeometry,
@@ -36,6 +36,7 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { DISHES, INGREDIENTS, type IngredientId } from '../../content/food.ts'
 import { createRng } from '../logic/rng.ts'
 import { KNIFE } from '../logic/config.ts'
@@ -43,6 +44,7 @@ import { wanted, type Knife, type RunEvent, type RunState } from '../logic/run.t
 import type { KnifeLook } from '../logic/progress.ts'
 import { ownMaterials, type Assets } from './assets.ts'
 import { Effects } from './effects.ts'
+import { knifeObject } from './knifeModel.ts'
 import { THEMES, type Theme } from './themes.ts'
 
 const BOARD_FRONT = 0.62
@@ -150,11 +152,13 @@ function capMaterial(base: MeshStandardMaterial, inside: string, plane: Plane): 
 export class Kitchen {
   readonly scene = new Scene()
   readonly camera = new PerspectiveCamera(38, 1, 0.1, 80)
-  private readonly sun = new DirectionalLight('#fff0d6', 2.9)
+  private readonly sun = new DirectionalLight('#ffeed4', 3.4)
+  /** Back light from above the wall: bright rims on food and the knife, so they stand off the counter. */
+  private readonly rim = new DirectionalLight('#fff7ee', 1.6)
   private readonly level = new Group()
   private readonly knife = new Group()
   private readonly fx: Effects
-  private readonly hemi = new HemisphereLight('#fff6e6', '#7a5a3a', 1.25)
+  private readonly hemi = new HemisphereLight('#fff6e6', '#8a6040', 0.4)
   private steamTime = 0
   private blockTime = 0
   private items: ItemView[] = []
@@ -183,12 +187,23 @@ export class Kitchen {
     renderer.localClippingEnabled = true
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = PCFShadowMap
-    renderer.toneMapping = ACESFilmicToneMapping
+    // Neutral tone mapping keeps the food's colours saturated (ACES greyed them); a soft studio environment gives
+    // steel, glaze and glossy food their reflections.
+    renderer.toneMapping = NeutralToneMapping
     this.scene.background = new Color('#f4e6d0')
+    const pmrem = new PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture
+    this.scene.environmentIntensity = 0.32
+    room.dispose()
+    pmrem.dispose()
     this.scene.add(this.hemi)
+    this.rim.position.set(2, 6, -5)
+    this.scene.add(this.rim, this.rim.target)
     this.sun.position.set(-3, 7, 6)
     this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(1024, 1024)
+    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.radius = 3
     const sc = this.sun.shadow.camera
     sc.left = -6
     sc.right = 6
@@ -206,19 +221,7 @@ export class Kitchen {
   /** The knife in the player's hand: a chef's knife standing in the x-y plane, blade towards +x from the pivot. */
   setKnife(look: KnifeLook): void {
     this.knife.clear()
-    const model = this.assets.model(look.model)
-    const size = new Box3().setFromObject(model).getSize(new Vector3())
-    // Turned so the cutting edge faces down when the blade points forward (Petr: it was upside down).
-    model.rotation.set(-Math.PI / 2, Math.PI, 0)
-    const length = KNIFE.blade + KNIFE.handle
-    model.scale.setScalar(length / size.x)
-    model.position.x = (KNIFE.blade - KNIFE.handle) / 2
-    for (const m of ownMaterials(model)) m.color.set(look.blade)
-    model.traverse((o) => {
-      const mesh = o as Mesh
-      if (mesh.isMesh) mesh.castShadow = true
-    })
-    this.knife.add(model)
+    this.knife.add(knifeObject(look, this.assets))
     this.fx.swooshColour.set(look.trail)
   }
 
@@ -654,6 +657,9 @@ export class Kitchen {
   }
 
   /** Draws a frame. `knife` is the interpolated knife pose; dt is real seconds since the last frame. */
+  /** Store media only: a closer, framed shot (span of counter in metres, camera lead ahead of the knife). */
+  framing: { span: number; ahead: number; height: number } | null = null
+
   render(state: RunState, knife: Knife, dt: number): void {
     this.time += dt
     const portrait = this.height > this.width
@@ -743,7 +749,7 @@ export class Kitchen {
     }
 
     // Camera: follows the knife, a bit more of the counter ahead than behind.
-    const ahead = portrait ? 0.85 : 2.0
+    const ahead = this.framing?.ahead ?? (portrait ? 0.7 : 1.5)
     const goal = Math.min(knife.x + ahead, state.level.potX - (portrait ? 0.4 : 1.2))
     this.camX += (goal - this.camX) * Math.min(1, dt * 5)
     this.shake = Math.max(0, this.shake - dt * 1.6)
@@ -751,17 +757,19 @@ export class Kitchen {
     const sy = (Math.random() - 0.5) * this.shake * this.shakeScale * 0.5
     // Keep about 4.6 m of counter in view on a phone held upright, about 8 m on a wide screen.
     const aspect = this.width / this.height
-    const span = portrait ? 3.0 : Math.min(8.4, 3.6 + aspect * 2.6)
+    const span = this.framing?.span ?? (portrait ? 2.45 : Math.min(6.2, 3.0 + aspect * 1.9))
     this.camera.fov = portrait ? 46 : 34
     const halfH = Math.tan((this.camera.fov * Math.PI) / 360)
     const dist = span / 2 / (halfH * aspect)
     this.camera.updateProjectionMatrix()
-    this.camera.position.set(this.camX + sx, dist * (portrait ? 0.62 : 0.52) + 0.2 + sy, dist * 0.86)
+    this.camera.position.set(this.camX + sx, dist * (this.framing?.height ?? (portrait ? 0.62 : 0.52)) + 0.2 + sy, dist * 0.86)
     this.camera.lookAt(this.camX, portrait ? 1.5 : 0.45, -0.6)
     this.sun.position.set(this.camX - 3, 7, 6)
     this.sun.target.position.set(this.camX, 0, -0.5)
+    this.rim.position.set(this.camX + 2, 6, -5)
+    this.rim.target.position.set(this.camX, 0.3, 0)
     this.flash = Math.max(0, this.flash - dt * 4)
-    this.renderer.toneMappingExposure = 1.12 + this.flash * 0.25
+    this.renderer.toneMappingExposure = 0.86 + this.flash * 0.25
     this.renderer.render(this.scene, this.camera)
   }
 

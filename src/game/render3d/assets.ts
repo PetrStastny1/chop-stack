@@ -37,8 +37,10 @@ export async function loadAssets(): Promise<Assets> {
       if (!mesh.isMesh) return
       const material = mesh.material as MeshStandardMaterial
       if (material.map) material.map.colorSpace = SRGBColorSpace
-      material.roughness = 0.62
+      // Glossy, fresh-looking food: the studio environment puts a soft highlight on every piece.
+      material.roughness = 0.4
       material.metalness = 0
+      material.envMapIntensity = 1.1
       foodMaterial ??= material
       mesh.castShadow = true
       mesh.receiveShadow = true

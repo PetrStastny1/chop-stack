@@ -1,5 +1,5 @@
 // Cut to Order: the browser layer. Fixed-step game loop, input, screens, saving and the portal SDK.
-import { SRGBColorSpace, WebGLRenderer } from 'three'
+import { Group, SRGBColorSpace, WebGLRenderer } from 'three'
 import { DISHES, INGREDIENTS } from '../content/food.ts'
 import dailyJson from '../content/daily.json'
 import levelsJson from '../content/levels.json'
@@ -9,6 +9,7 @@ import { buyKnife, complete, completeDaily, dailyCoins, dailyIndex, dailyStreak,
 import { startRun, step, tap, type Knife, type Level, type RunEvent, type RunState } from '../game/logic/run.ts'
 import { loadAssets, type Assets } from '../game/render3d/assets.ts'
 import { Kitchen } from '../game/render3d/kitchen.ts'
+import { knifeObject } from '../game/render3d/knifeModel.ts'
 import { renderThumbs } from '../game/render3d/thumbs.ts'
 import { loadProgress, saveProgress } from '../game/storage/save.ts'
 import { language, setLanguage, t } from '../i18n/index.ts'
@@ -44,6 +45,8 @@ let demo: { taps: Set<number>; frame: number } | null = null
 let autoplay: { taps: Set<number>; frame: number } | null = null
 /** The day of the daily special being played, or null in the campaign. */
 let dailyDay: number | null = null
+/** Coins of the last result, which a rewarded ad can pay once more. */
+let lastReward = 0
 let paused = false
 let acc = 0
 let last = 0
@@ -183,6 +186,7 @@ function finishRun(): void {
   const streakBefore = day === null ? 0 : dailyStreak(progress, day)
   const outcome = day === null ? complete(progress, done.level.n, done.stars, done.perfects, LEVELS.length) : completeDaily(progress, day, done.stars)
   progress = outcome.progress
+  lastReward = outcome.coins
   persist()
   if (done.stars >= 3) platform.happytime()
   setTimeout(
@@ -201,6 +205,7 @@ function finishRun(): void {
           daily: day === null ? undefined : { streak: streakBefore + (outcome.coins > 0 ? 1 : 0), paid: outcome.coins > 0 },
           lines: done.level.ticket.map((l, i) => ({ model: INGREDIENTS[l.ingredient].model, done: l.count - done.left[i], count: l.count })),
           mistakes: done.mistakes,
+          canDouble: platform.adsEnabled,
         },
         thumbs,
       )
@@ -297,6 +302,21 @@ screenEl.addEventListener('click', (event) => {
     case 'daily':
       startDaily()
       break
+    case 'double': {
+      const coins = lastReward
+      lastReward = 0
+      target.remove()
+      if (coins <= 0) break
+      void platform.rewarded({ started: () => sound.setAdMute(true), ended: () => sound.setAdMute(false) }).then((watched) => {
+        if (!watched) return
+        progress = { ...progress, coins: progress.coins + coins }
+        persist()
+        const shown = screenEl.querySelector('[data-reward]')
+        if (shown) shown.textContent = String(coins * 2)
+        for (let i = 0; i < 6; i++) sound.coin(i)
+      })
+      break
+    }
     case 'kitchens':
       paused = false
       showKitchens()
@@ -394,8 +414,15 @@ function lerpKnife(a: Knife, b: Knife, k: number): Knife {
   return { ...b, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: a.angle + (b.angle - a.angle) * k }
 }
 
+/** Store-media capture (`?test` only): the page stops its own clock and frames are stepped by `cut.advance`. */
+let manualClock = false
+let virtualNow = 0
+let skipDraw = false
+/** Time of the frames stepped without drawing, handed to the next drawn frame so effects age with the game. */
+let undrawn = 0
+
 function frame(now: number): void {
-  requestAnimationFrame(frame)
+  if (!manualClock) requestAnimationFrame(frame)
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   if (!run) return
@@ -423,10 +450,24 @@ function frame(now: number): void {
       }
     }
   }
-  kitchen.render(run, previous ? lerpKnife(previous, run.knife, paused ? 1 : acc / STEP) : run.knife, paused ? 0 : dt)
+  if (skipDraw) {
+    undrawn += dt
+    return
+  }
+  kitchen.render(run, previous ? lerpKnife(previous, run.knife, paused ? 1 : acc / STEP) : run.knife, paused ? 0 : dt + undrawn)
+  undrawn = 0
 }
 
 // ---------- Boot ----------
+
+/** A shop picture of a knife: the flight model tipped forty degrees, blade up and to the right. */
+function tiltedKnife(look: (typeof KNIVES)[number]): Group {
+  const g = new Group()
+  const k = knifeObject(look, assets)
+  k.rotation.z = 0.7
+  g.add(k)
+  return g
+}
 
 async function boot(): Promise<void> {
   screenEl.innerHTML = `<div class="loading"><div><div class="spin"></div>${t('loading')}</div></div>`
@@ -443,7 +484,7 @@ async function boot(): Promise<void> {
   const names = [...new Set([...Object.values(INGREDIENTS).map((i) => i.model), ...Object.values(DISHES).map((d) => d.model)])]
   const pictures = renderThumbs(assets, [
     ...names.map((model) => ({ key: model, model })),
-    ...KNIVES.map((k) => ({ key: `knife:${k.id}`, model: k.model, tint: k.blade, size: 140 })),
+    ...KNIVES.map((k) => ({ key: `knife:${k.id}`, model: k.model, size: 140, object: () => tiltedKnife(k) })),
   ])
   thumbs = pictures
   knifeThumbs = new Map(KNIVES.map((k) => [k.id, pictures.get(`knife:${k.id}`) ?? '']))
@@ -476,5 +517,28 @@ if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) {
       autoplay = { taps: new Set((run!.level as Stored).demo), frame: 0 }
     },
     progress: () => progress,
+    /** Stops the page's own clock; `advance` then steps the game and draws one frame. */
+    capture: () => {
+      manualClock = true
+      virtualNow = last
+    },
+    /** Steps the game by `ms` in 60 Hz frames and draws only the last one (a GPU stays happy). */
+    advance: (ms: number) => {
+      const frames = Math.max(1, Math.round(ms / (1000 / 60)))
+      for (let i = 0; i < frames; i++) {
+        skipDraw = i < frames - 1
+        virtualNow = Math.max(virtualNow, last) + ms / frames
+        frame(virtualNow)
+      }
+      skipDraw = false
+    },
+    framing: (f: { span: number; ahead: number; height: number } | null) => {
+      kitchen.framing = f
+    },
+    /** Hides menus and HUD for a clean store picture. */
+    clean: () => {
+      hud.hide()
+      screenEl.innerHTML = ''
+    },
   }
 }
