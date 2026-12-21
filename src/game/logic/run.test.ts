@@ -30,7 +30,7 @@ test('a tap in the air flips again and carries the knife further', () => {
   run(once, 80, [0])
   const twice = startRun(flat)
   run(twice, 160, [0, 14])
-  assert.ok(twice.knife.x > once.knife.x + 0.8)
+  assert.ok(twice.knife.x > once.knife.x + 0.5)
 })
 
 test('the ticket: a needed cut counts down, one too many is a mistake, a foreign one too; three ruin the dish', () => {

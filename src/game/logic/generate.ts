@@ -5,7 +5,12 @@ import { createRng } from './rng.ts'
 import type { Level, Placed, TicketLine } from './run.ts'
 
 /** Where a single flip from the start comes down (see run.test.ts). */
-export const FIRST_LANDING = 2.05
+export const FIRST_LANDING = 1.37
+
+/** Centre to centre after an item to cut (one flip), and after an item to skip (a second tap in the air carries
+ * the knife over it to land about 2.3 m from the last cut). */
+const STEP_AFTER_CUT = 1.37
+const STEP_AFTER_SKIP = 0.95
 
 export const LEVEL_COUNT = CHAPTERS * LEVELS_PER_KITCHEN
 
@@ -27,10 +32,8 @@ export function recipe(n: number) {
     foreign: n <= 4 ? 0 : Math.min(4, 1 + Math.round(d * 3)),
     // Steel pans the blade bounces off: from the third kitchen.
     pans: k < 2 ? 0 : Math.min(3, 1 + Math.round(d * 2)),
-    gapMin: Math.max(0.5, 1.0 - d * 0.5),
-    gapMax: Math.max(1.0, 1.9 - d * 0.7),
-    // Room after something to skip, so a jump over it can come down before the next thing to cut.
-    skipRoom: Math.max(0.7, 1.3 - d * 0.5),
+    // How far items stray from the flip rhythm (metres): later chapters ask for small timing adjustments.
+    wobble: 0.1 + d * 0.3,
     forgiving: n <= 3,
     // Kitchen 1 marks everything not to cut; kitchen 2 only foreign food (count the ticket yourself); then nothing.
     marks: (n <= LEVELS_PER_KITCHEN ? 'all' : n <= 2 * LEVELS_PER_KITCHEN ? 'foreign' : 'none') as Level['marks'],
@@ -74,15 +77,31 @@ export function generate(n: number, variant = 0): Level {
   }
   for (let p = 0; p < r.pans; p++) order.splice(2 + Math.floor(rnd() * (order.length - 1)), 0, { kind: 'pan', skip: true })
 
-  const items: Placed[] = []
-  // The first item sits right where the first flip comes down, so the very first tap cuts it.
-  let x = FIRST_LANDING - INGREDIENTS[order[0].ingredient!].w / 2
-  for (const o of order) {
-    const size = o.kind === 'pan' ? { w: 0.9, h: 0.16 } : INGREDIENTS[o.ingredient!]
-    x += size.w / 2
-    items.push({ kind: o.kind, ingredient: o.ingredient, x: round(x), w: size.w, h: size.h })
-    x += size.w / 2 + r.gapMin + rnd() * (r.gapMax - r.gapMin) + (o.skip ? r.skipRoom : 0)
+  // Never two things to skip in a row: one extra tap in the air carries the knife over one item, not two.
+  for (let i = 1; i < order.length - 1; i++) {
+    if (order[i].skip && order[i + 1].skip) {
+      const next = order.findIndex((o, j) => j > i + 1 && !o.skip)
+      if (next < 0) {
+        order.splice(i + 1, 1)
+        i--
+      } else {
+        const [moved] = order.splice(i + 1, 1)
+        order.splice(next, 0, moved)
+      }
+    }
   }
+  if (order.length && order[order.length - 1].skip) order.pop()
+
+  // Items sit one flip apart, so a tap per item cuts them in turn; after something to skip the next one is a
+  // little closer, where a second tap in the air comes down.
+  const items: Placed[] = []
+  let x = FIRST_LANDING
+  order.forEach((o, i) => {
+    const size = o.kind === 'pan' ? { w: 0.9, h: 0.16 } : INGREDIENTS[o.ingredient!]
+    if (i > 0) x += (order[i - 1].skip ? STEP_AFTER_SKIP : STEP_AFTER_CUT) + (rnd() - 0.5) * r.wobble
+    items.push({ kind: o.kind, ingredient: o.ingredient, x: round(x), w: size.w, h: size.h })
+  })
+  x += 0.6
   return {
     id: `o${n}`,
     n,

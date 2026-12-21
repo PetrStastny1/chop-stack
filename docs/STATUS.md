@@ -1,5 +1,8 @@
 # Status – Cut to Order
 
+## v0.5 (2026-12-21): shorter flips on a rhythm
+- One flip 1.37 m, items one flip apart, skips need a second tap in the air. Levels rebuilt (docs/LEVELS.txt). Checks: lint, typecheck, 20 unit, 5 e2e, build.
+
 ## v0.4 (2026-12-21): twelve kitchens, end block, polish
 - A different kitchen every order (12 looks), knife ends in a chopping block, toque, cabinets and back-counter props, no wall tools or fork knife. Levels rebuilt (rough human 3 stars 65/48/43/27/17/22 % by chapter, 0 stars ≤ 3 %). Checks: lint, typecheck, 20 unit, 5 e2e, build.
 

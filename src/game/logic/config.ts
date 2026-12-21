@@ -11,7 +11,7 @@ export const KNIFE = {
   gravity: 24,
   /** One tap: upward speed, forward speed and forward spin (negative = clockwise, tip goes back then over). */
   jumpUp: 8.4,
-  jumpForward: 3.1,
+  jumpForward: 2.0,
   spin: -8.9,
   /** How far the tip sinks into the counter when it sticks. */
   sink: 0.08,
