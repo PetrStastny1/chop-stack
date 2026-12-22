@@ -31,3 +31,5 @@
 ## 22 Dec 2026: Poki first
 
 Petr chose Poki for Chop Stack (bigger reach, Slice Master's home); CrazyGames only if Poki declines, since Poki's default deal is web-exclusive. Added `src/platform/poki.ts` (SDK v2, `VITE_PLATFORM=poki`, `npm run build:poki`): commercialBreak before each next order (Poki decides when an ad shows), rewardedBreak for double coins, ads off if init fails. Second review (docs/review/CRITIC-pred-odeslanim-2.md) found clipped sheet buttons and ribbons from the first fix; fixed.
+
+Same night: the Poki review (docs/review/CRITIC-poki-3.md) put acceptance at 5–10 %, mostly because Poki's quality guidelines turn down games too close to one it already has (Slice Master). Petr chose CrazyGames for Chop Stack; the Poki build stays in the repo.
