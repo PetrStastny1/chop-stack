@@ -381,12 +381,16 @@ addEventListener('keydown', (event) => {
       event.preventDefault()
       if (!event.repeat) playerTap()
     }
-  } else if (event.code === 'KeyP') {
+  } else if (event.code === 'KeyP' || event.code === 'Escape') {
     if (paused) resume()
     else pause()
   }
+  // Keys that would scroll the portal page around the game frame.
+  if (['ArrowDown', 'ArrowUp', 'Space', 'PageDown', 'PageUp'].includes(event.code) && !(event.target as HTMLElement).closest?.('button, input, textarea, select, a')) event.preventDefault()
 })
 addEventListener('contextmenu', (e) => e.preventDefault())
+// The wheel must not scroll the portal page; lists and sheets still scroll themselves.
+addEventListener('wheel', (e) => (e.target as HTMLElement).closest('.list-screen, .sheet-layer') || e.preventDefault(), { passive: false })
 addEventListener('touchmove', (e) => (e.target as HTMLElement).closest('.list-screen, .sheet') || e.preventDefault(), { passive: false })
 addEventListener('resize', resize)
 document.addEventListener('visibilitychange', () => {
@@ -496,7 +500,7 @@ async function boot(): Promise<void> {
 
 void boot()
 
-if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) {
+if (import.meta.env.DEV || (import.meta.env.MODE === 'production' && new URLSearchParams(location.search).has('test'))) {
   ;(window as unknown as { cut: unknown }).cut = {
     state: () => (run ? { mode, n: run.level.n, over: run.over, stars: run.stars, points: run.points, slices: run.slices, combo: run.combo, board: run.board, knife: run.knife, flips: run.flips, demo: !!demo } : null),
     level: (n: number) => LEVELS[n - 1],

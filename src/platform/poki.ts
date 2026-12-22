@@ -21,6 +21,8 @@ declare global {
 }
 
 function loadSdk(): Promise<PokiSdk | null> {
+  // Already on the page (Poki's inspector, a test double): use it.
+  if (window.PokiSDK) return Promise.resolve(window.PokiSDK)
   return new Promise((resolve, reject) => {
     const script = document.createElement('script')
     script.src = SDK_URL

@@ -22,9 +22,11 @@ import vibrate from 'lucide-static/icons/vibrate.svg?raw'
 import calendarDays from 'lucide-static/icons/calendar-days.svg?raw'
 import flame from 'lucide-static/icons/flame.svg?raw'
 import check from 'lucide-static/icons/check.svg?raw'
+import clapperboard from 'lucide-static/icons/clapperboard.svg?raw'
 
 /** Lucide (ISC licence), bundled as inline SVG. */
 export const ICONS = {
+  clapperboard,
   pause,
   play,
   settings,

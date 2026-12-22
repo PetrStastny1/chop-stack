@@ -138,8 +138,9 @@ export function resultSheet(m: ResultModel): string {
         <div class="mult"><small>${t('board')}</small><b>×${m.board}</b></div>
       </div>${m.bestCombo >= 3 ? `<p class="best-combo">${icon('flame')} ${t('bestCombo', { n: m.bestCombo })}</p>` : ''}`
   const note = m.daily ? (m.daily.paid ? `<p>${t('dailyPaid', { n: m.daily.streak })}</p>` : failed ? '' : `<p>${t('dailyAgain')}</p>`) : m.firstClear ? `<p>${t('firstClear')}</p>` : ''
-  const double = m.canDouble && m.coins > 0 ? `<button class="btn teal" data-action="double" data-testid="double">${icon('play')} ${t('doubleCoins')}</button>` : ''
-  const reward = (m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+<span data-reward>${m.coins}</span></div>` : '') + note + double
+  const double = m.canDouble && m.coins > 0 ? `<button class="btn teal" data-action="double" data-testid="double">${icon('clapperboard')} ${t('doubleCoins')}</button>` : ''
+  const coins = m.coins > 0 ? `<div class="reward" data-testid="reward"><span class="coin"></span>+<span data-reward>${m.coins}</span></div>` : ''
+  const reward = double ? `<div class="reward-row">${coins}${double}</div>${note}` : coins + note
   const primary = m.daily && !failed
     ? `<button class="btn primary big" data-action="play" data-testid="next">${icon('play')} ${t('backToOrders')}</button>`
     : failed
