@@ -65,8 +65,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .pop.bad { color: #fff; background: var(--bad); padding: 4px 12px; border-radius: 14px; font-size: 20px; -webkit-text-stroke: 0; }
 .fly { position: absolute; width: 44px; height: 44px; pointer-events: none; transition: left 480ms var(--ease-out), top 480ms cubic-bezier(0.5, -0.4, 0.6, 1), transform 480ms, opacity 480ms; }
 
-.hint { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 26px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 22px; background: rgba(59, 42, 32, 0.82); color: #fff; font-weight: var(--w-bold); font-size: var(--text-m); white-space: nowrap; animation: rise 360ms var(--spring); }
-.hint .icon { width: 28px; height: 28px; animation: tapping 900ms ease-in-out infinite; }
+.hint { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 26px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 22px; background: rgba(59, 42, 32, 0.82); color: #fff; font-weight: var(--w-bold); font-size: var(--text-m); width: max-content; max-width: calc(100% - 32px); text-align: center; line-height: 1.25; animation: rise 360ms var(--spring); }
+.hint .icon { flex: none; width: 28px; height: 28px; animation: tapping 900ms ease-in-out infinite; }
 .hint.red { background: var(--bad); }
 
 /* Screens and sheets */
@@ -235,7 +235,8 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .sheet .setting { padding: 2px 0; }
   .sheet .setting .seg button { padding-top: 4px; padding-bottom: 4px; }
   .sheet .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-  .sheet .actions .btn { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: normal; line-height: 1.1; text-align: center; }
+  .sheet .actions .btn { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: normal; line-height: 1.1; text-align: center; gap: 4px; }
+  .sheet .actions .btn.big { font-size: var(--text-m); }
   .sheet .actions .split { display: contents; }
   .sheet .btn.big { min-height: 48px; }
   .sheet .btn { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
@@ -247,3 +248,6 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
   .sheet[data-testid='result'] .tally div { padding-top: 2px; padding-bottom: 2px; }
   .sheet[data-testid='result'] .best-combo, .sheet[data-testid='result'] p:not(:first-of-type) { display: none; }
 }
+
+/* A sheet on top hides the in-game pop-ups and hint underneath. */
+body:has(.sheet-layer) #pops, body:has(.sheet-layer) .hint { visibility: hidden; }

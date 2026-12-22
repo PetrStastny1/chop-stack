@@ -177,11 +177,13 @@ function finishRun(): void {
   const done = run
   const day = dailyDay
   const streakBefore = day === null ? 0 : dailyStreak(progress, day)
+  const starsBefore = day === null ? (progress.stars[`o${done.level.n}`] ?? 0) : 3
   const outcome = day === null ? complete(progress, done.level.n, done.stars, done.points, done.board, LEVELS.length) : completeDaily(progress, day, done.stars)
   progress = outcome.progress
   lastReward = outcome.coins
   persist()
-  if (done.stars >= 3) platform.happytime()
+  // A real moment of joy only: an order's first three stars (CrazyGames asks for happytime to stay rare).
+  if (done.stars >= 3 && starsBefore < 3) platform.happytime()
   setTimeout(
     () => {
       if (run !== done) return
@@ -386,7 +388,7 @@ addEventListener('keydown', (event) => {
     else pause()
   }
   // Keys that would scroll the portal page around the game frame.
-  if (['ArrowDown', 'ArrowUp', 'Space', 'PageDown', 'PageUp'].includes(event.code) && !(event.target as HTMLElement).closest?.('button, input, textarea, select, a')) event.preventDefault()
+  if (['ArrowDown', 'ArrowUp', 'Space', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.code) && !(event.target as HTMLElement).closest?.('button, input, textarea, select, a')) event.preventDefault()
 })
 addEventListener('contextmenu', (e) => e.preventDefault())
 // The wheel must not scroll the portal page; lists and sheets still scroll themselves.
