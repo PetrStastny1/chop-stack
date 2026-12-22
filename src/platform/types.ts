@@ -1,7 +1,7 @@
 /** What the game needs from a portal. SDK calls stay behind this interface. */
 export interface Platform {
-  readonly name: 'local' | 'crazygames'
-  /** Rewarded and midgame ads exist (CrazyGames Full Launch only). */
+  readonly name: 'local' | 'crazygames' | 'poki'
+  /** Rewarded and midgame ads exist (CrazyGames Full Launch, Poki once its SDK is up). */
   readonly adsEnabled: boolean
   init(): Promise<void>
   /** BCP 47 locale from the portal, or null to use the browser's. */

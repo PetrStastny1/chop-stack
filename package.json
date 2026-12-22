@@ -14,7 +14,8 @@
     "build:crazygames": "vite build --mode crazygames --outDir submission/build-crazygames --emptyOutDir",
     "build:crazygames-full": "vite build --mode crazygames-full --outDir submission/build-crazygames-full --emptyOutDir",
     "models": "node tools/models.ts",
-    "levels": "node tools/levels.ts"
+    "levels": "node tools/levels.ts",
+    "build:poki": "vite build --mode poki --outDir submission/build-poki --emptyOutDir"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.2.1",
