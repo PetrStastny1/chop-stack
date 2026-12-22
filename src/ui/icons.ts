@@ -6,6 +6,7 @@ import lock from 'lucide-static/icons/lock.svg?raw'
 import star from 'lucide-static/icons/star.svg?raw'
 import chefHat from 'lucide-static/icons/chef-hat.svg?raw'
 import utensilsCrossed from 'lucide-static/icons/utensils-crossed.svg?raw'
+import knife from 'lucide-static/icons/slice.svg?raw'
 import pointer from 'lucide-static/icons/pointer.svg?raw'
 import arrowLeft from 'lucide-static/icons/arrow-left.svg?raw'
 import rotateCcw from 'lucide-static/icons/rotate-ccw.svg?raw'
@@ -32,6 +33,7 @@ export const ICONS = {
   star,
   chefHat,
   utensilsCrossed,
+  knife,
   pointer,
   arrowLeft,
   rotateCcw,

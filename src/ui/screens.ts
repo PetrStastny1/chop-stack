@@ -26,7 +26,7 @@ export function titleScreen(progress: Progress, daily: DailyModel): string {
       <button class="btn primary hero" data-action="play" data-testid="play">${icon('play')} ${progress.open > 1 ? t('continue', { n: next }) : t('play')}</button>
       <div class="row">
         <button class="btn teal" data-action="kitchens" data-testid="kitchens">${icon('map')} ${t('kitchens')}</button>
-        <button class="btn ghost" data-action="knives" data-testid="knives">${icon('utensilsCrossed')} ${t('knives')}</button>
+        <button class="btn ghost" data-action="knives" data-testid="knives">${icon('knife')} ${t('knives')}</button>
       </div>
       <button class="btn daily${daily.done ? ' done' : ''}" data-action="daily" data-testid="daily">${icon('calendarDays')} <span class="daily-name">${t('daily')}</span>${streak}${tag}</button>
     </div>
@@ -85,10 +85,10 @@ export function settingsRows(progress: Progress): string {
   const seg = (key: string, value: string, options: [string, string][]) =>
     `<div class="seg" role="group">${options.map(([v, label]) => `<button data-set="${key}" data-value="${v}" aria-pressed="${value === v}">${label}</button>`).join('')}</div>`
   const onOff = (key: 'sound' | 'music' | 'shake') => seg(key, s[key] ? 'on' : 'off', [['on', t('on')], ['off', t('off')]])
-  return `<div class="setting">${icon('volume2')} <span style="flex:1">${t('sound')}</span>${onOff('sound')}</div>
+  return `<div class="settings"><div class="setting">${icon('volume2')} <span style="flex:1">${t('sound')}</span>${onOff('sound')}</div>
     <div class="setting">${icon('music')} <span style="flex:1">${t('music')}</span>${onOff('music')}</div>
     <div class="setting">${icon('vibrate')} <span style="flex:1">${t('shake')}</span>${onOff('shake')}</div>
-    <div class="setting"><span style="flex:1">${t('language')}</span>${seg('lang', s.lang, [['auto', t('auto')], ['en', 'EN'], ['cs', 'CS']])}</div>`
+    <div class="setting"><span style="flex:1">${t('language')}</span>${seg('lang', s.lang, [['auto', t('auto')], ['en', 'EN'], ['cs', 'CS']])}</div></div>`
 }
 
 export function settingsSheet(progress: Progress): string {

@@ -61,7 +61,7 @@ export interface ChaseView {
   lookY: number
   fov: number
 }
-const CHASE_PORTRAIT: ChaseView = { back: 1.7, height: 2.0, front: 1.45, lead: 1.9, lookY: 0.45, fov: 58 }
+const CHASE_PORTRAIT: ChaseView = { back: 0.9, height: 2.1, front: 2.2, lead: 0.6, lookY: 0.6, fov: 56 }
 const CHASE_WIDE: ChaseView = { back: 1.7, height: 2.1, front: 2.7, lead: 2.3, lookY: 0.55, fov: 44 }
 
 /** Where the row of boards ends (the backstop). */
@@ -127,6 +127,11 @@ function boardLabel(text: string, colour: string): CanvasTexture {
   g.fillRect(0, 0, 256, 256)
   g.fillStyle = 'rgba(255,255,255,0.18)'
   for (let y = 8; y < 256; y += 22) g.fillRect(0, y, 256, 3)
+  // The board's top is seen from the chase camera with the counter running away to the right: turn the number a
+  // quarter so it reads upright.
+  g.translate(128, 128)
+  g.rotate(Math.PI / 2)
+  g.translate(-128, -128)
   g.font = '900 120px system-ui, sans-serif'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -273,6 +278,20 @@ export class Kitchen {
       this.level.add(prop)
     }
     this.signature(theme, start, end, rnd)
+    // The room closes: a side wall at the end of the counter and a floor in front, so a wide or angled view never
+    // looks past the kitchen into empty space.
+    const sideMap = theme.wall()
+    sideMap.repeat.set(8 / theme.wallRepeat[0], 7.2 / theme.wallRepeat[1])
+    const side = new Mesh(new PlaneGeometry(8, 7.2), new MeshStandardMaterial({ map: sideMap, roughness: 0.9 }))
+    side.rotation.y = -Math.PI / 2
+    side.position.set(end, 1.6, WALL_Z + 4)
+    side.receiveShadow = true
+    const floorMaterial = new MeshStandardMaterial({ color: new Color(theme.cabinet).lerp(new Color('#d9c7ad'), 0.7), roughness: 0.85 })
+    const floor = new Mesh(new PlaneGeometry(end - start + 20, 14), floorMaterial)
+    floor.rotation.x = -Math.PI / 2
+    floor.position.set((start + end) / 2, -2.42, 7)
+    floor.receiveShadow = true
+    this.level.add(side, floor)
     // Back counter under the wall (depth) and the main counter.
     const stone = new MeshStandardMaterial({ color: theme.worktop, roughness: 0.55 })
     const cabinet = new MeshStandardMaterial({ color: theme.cabinet, roughness: 0.7 })

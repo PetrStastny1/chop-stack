@@ -91,7 +91,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .sheet-kicker svg { width: 16px; height: 16px; }
 
 .sheet-layer { position: absolute; inset: 0; display: grid; place-items: center; background: var(--veil); padding: 16px; animation: fade var(--mid); }
-.sheet { position: relative; width: min(100%, 400px); max-height: calc(100dvh - 40px); overflow: visible; background: var(--paper); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: 46px 20px 20px; display: flex; flex-direction: column; gap: 14px; animation: rise 340ms var(--spring); }
+.sheet { position: relative; width: min(100%, 400px); max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; background: var(--paper); border-radius: var(--radius-l); box-shadow: var(--shadow); padding: 46px 20px 20px; display: flex; flex-direction: column; gap: 14px; animation: rise 340ms var(--spring); }
 .sheet .ribbon { position: absolute; top: 0; left: 50%; transform: translate(-50%, -40%); padding: 10px 28px; border-radius: 16px; background: linear-gradient(180deg, var(--tomato-hi), var(--tomato)); box-shadow: 0 5px 0 var(--tomato-edge), var(--shadow-soft); color: #fff; font-weight: var(--w-display); font-size: var(--text-l); white-space: nowrap; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15); }
 .sheet .ribbon.good { background: linear-gradient(180deg, var(--basil-hi), var(--basil)); box-shadow: 0 5px 0 var(--basil-edge), var(--shadow-soft); }
 .sheet .close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; }
@@ -222,3 +222,19 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .tally .mult { background: linear-gradient(180deg, var(--mustard-hi), var(--mustard)); }
 .best-combo { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--tomato); font-weight: var(--w-bold); }
 .best-combo svg { width: 18px; height: 18px; }
+
+/* Short screens (800×450 embed, a phone on its side): the sheet must fit or scroll; buttons sit side by side. */
+.sheet-layer { overflow-y: auto; }
+@media (max-height: 520px) {
+  .sheet-layer { padding: 8px; }
+  .sheet { padding: 30px 16px 12px; gap: 8px; width: min(100%, 640px); max-height: calc(100dvh - 16px); }
+  .sheet .ribbon { padding: 6px 20px; font-size: var(--text-m); transform: translate(-50%, -20%); }
+  .sheet .settings { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .sheet .setting { padding: 2px 0; }
+  .sheet .setting .seg button { padding-top: 4px; padding-bottom: 4px; }
+  .sheet .actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .sheet .actions .btn { min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sheet .actions .split { display: contents; }
+  .sheet .btn.big { min-height: 48px; }
+  .sheet .btn { min-height: 42px; padding-top: 6px; padding-bottom: 6px; }
+}
