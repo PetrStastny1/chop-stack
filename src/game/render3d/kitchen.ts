@@ -260,9 +260,9 @@ export class Kitchen {
     this.hemi.groundColor.set(theme.light[1])
     this.hemi.intensity = theme.light[2]
     const wallMap = theme.wall()
-    wallMap.repeat.set((end - start) / theme.wallRepeat[0], 7.2 / theme.wallRepeat[1])
-    const wall = new Mesh(new PlaneGeometry(end - start, 7.2), new MeshStandardMaterial({ map: wallMap, roughness: 0.9 }))
-    wall.position.set((start + end) / 2, 1.6, WALL_Z)
+    wallMap.repeat.set((end - start) / theme.wallRepeat[0], 10 / theme.wallRepeat[1])
+    const wall = new Mesh(new PlaneGeometry(end - start, 10), new MeshStandardMaterial({ map: wallMap, roughness: 0.9 }))
+    wall.position.set((start + end) / 2, 2.9, WALL_Z)
     wall.receiveShadow = true
     this.level.add(wall)
     const shelfMaterial = new MeshStandardMaterial({ color: theme.shelf, roughness: 0.8 })
@@ -281,10 +281,10 @@ export class Kitchen {
     // The room closes: a side wall at the end of the counter and a floor in front, so a wide or angled view never
     // looks past the kitchen into empty space.
     const sideMap = theme.wall()
-    sideMap.repeat.set(8 / theme.wallRepeat[0], 7.2 / theme.wallRepeat[1])
-    const side = new Mesh(new PlaneGeometry(8, 7.2), new MeshStandardMaterial({ map: sideMap, roughness: 0.9 }))
+    sideMap.repeat.set(8 / theme.wallRepeat[0], 10 / theme.wallRepeat[1])
+    const side = new Mesh(new PlaneGeometry(8, 10), new MeshStandardMaterial({ map: sideMap, roughness: 0.9 }))
     side.rotation.y = -Math.PI / 2
-    side.position.set(end, 1.6, WALL_Z + 4)
+    side.position.set(end, 2.9, WALL_Z + 4)
     side.receiveShadow = true
     const floorMaterial = new MeshStandardMaterial({ color: new Color(theme.cabinet).lerp(new Color('#d9c7ad'), 0.7), roughness: 0.85 })
     const floor = new Mesh(new PlaneGeometry(end - start + 20, 14), floorMaterial)
@@ -768,7 +768,7 @@ export class Kitchen {
     this.camera.fov = v.fov
     this.camera.updateProjectionMatrix()
     // Rise with the knife on a high flip, so the apex stays on screen.
-    const lift = Math.max(0, knife.y - 1.1) * 0.6
+    const lift = Math.max(0, knife.y - 0.9) * (portrait ? 1.05 : 0.9)
     this.camY += (lift - this.camY) * Math.min(1, dt * 4)
     this.camera.position.set(this.camX - v.back + sx, v.height + this.camY + sy, v.front)
     this.camera.lookAt(this.camX + v.lead, v.lookY + this.camY, -0.15)

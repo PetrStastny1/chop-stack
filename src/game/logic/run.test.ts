@@ -2,7 +2,7 @@ import levels from '../../content/levels.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { replay, solve } from './bot.ts'
-import { BOARD_WIDTH } from './config.ts'
+import { BOARD_WIDTH, KNIFE } from './config.ts'
 import { FIRST_LANDING, generate, LEVEL_COUNT } from './generate.ts'
 import { startRun, step, tap, type Level, type RunEvent, type RunState } from './run.ts'
 
@@ -116,4 +116,15 @@ test('the bot finds a three-star run of a shipped order and the replay of its ta
     assert.equal(s.over, 'served')
     assert.equal(s.stars, 3)
   }
+})
+
+test('mashing taps in the air never lifts the knife past the ceiling', () => {
+  const s = startRun((levels as unknown as Level[])[11])
+  let top = 0
+  for (let i = 0; i < 600 && !s.over; i++) {
+    if (i % 6 === 0) tap(s)
+    step(s)
+    top = Math.max(top, s.knife.y)
+  }
+  assert.ok(top <= KNIFE.ceiling + 1e-6, `apex ${top}`)
 })

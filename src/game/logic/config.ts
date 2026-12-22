@@ -13,6 +13,8 @@ export const KNIFE = {
   jumpUp: 8.4,
   jumpForward: 2.0,
   spin: -8.9,
+  /** Highest the pivot may climb: taps in the air at the top of a flip flip again without rising past it. */
+  ceiling: 3.6,
   /** How far the tip sinks into the counter when it sticks. */
   sink: 0.08,
   /** The blade sticks when it points at least this much downward (y of its direction, -1 = straight down). */

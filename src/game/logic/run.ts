@@ -211,7 +211,8 @@ export function step(state: RunState): RunEvent[] {
   if (state.pendingTaps > 0) {
     state.pendingTaps--
     k.mode = 'air'
-    k.vy = KNIFE.jumpUp
+    // Mashing in the air would stack flip on flip until the knife left the screen: cap the apex.
+    k.vy = Math.min(KNIFE.jumpUp, Math.sqrt(2 * KNIFE.gravity * Math.max(0, KNIFE.ceiling - k.y)))
     k.vx = KNIFE.jumpForward
     k.spin = landingSpin(k)
     state.flips++
